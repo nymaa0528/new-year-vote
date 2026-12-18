@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Удирдлага: санал хураалт</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><circle cx='5' cy='5.5' r='4' fill='%23e5384f'/></svg>">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="admin-page">
+<form class="login" id="login" hidden>
+  <img class="logo" src="/logo.png" alt="Nasha Tech">
+  <h1>Удирдлага</h1>
+  <label>Нууц үг <input type="password" name="password" autocomplete="current-password"></label>
+  <p class="error" role="alert"></p>
+  <button class="primary">Нэвтрэх</button>
+</form>
+
+<div class="admin" id="admin" hidden>
+  <header class="admin-head">
+    <img class="logo" src="/logo-light.png" alt="Nasha Tech">
+    <h1>Шинэ жилийн санал хураалт</h1>
+  </header>
+
+  <nav class="tabs" id="tabs">
+    <a href="#control">Удирдах</a>
+    <a href="#questions">Асуулт</a>
+    <a href="#media">Зураг, ая</a>
+    <a href="#guests">Зочид</a>
+  </nav>
+
+  <section class="panel control" data-tab="control">
+    <div class="control-main">
+      <div class="modes">
+        <button type="button" data-mode="images">Зураг</button>
+        <button type="button" data-mode="vote">Санал хураалт</button>
+        <button type="button" data-mode="final">Эцсийн дүн</button>
+      </div>
+      <p id="mode-note"></p>
+      <div class="current" id="current">
+        <p class="muted" id="current-position"></p>
+        <h2 id="current-text"></h2>
+        <button type="button" class="step" id="play-music"></button>
+        <button type="button" class="primary" id="main-action"></button>
+        <div class="steps">
+          <button type="button" class="step" id="prev-question"></button>
+          <button type="button" class="step" id="next-question"></button>
+        </div>
+      </div>
+      <div class="volume">
+        <label>Дуу <input type="range" id="volume" min="0" max="100" step="5"> <output id="volume-value"></output></label>
+        <div class="row">
+          <button type="button" class="plain" id="sound-test">Дуу шалгах</button>
+          <span id="sound-status"></span>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="preview"><iframe id="preview" title="Тайзны дэлгэц дээр одоо харагдаж буй зүйл" tabindex="-1"></iframe></div>
+      <a href="/screen" target="_blank">Тайзны дэлгэцийг нээх</a>
+    </div>
+  </section>
+
+  <div class="stack" data-tab="questions">
+    <form class="panel editor" id="editor">
+      <h2 id="editor-title"></h2>
+      <p class="muted" id="editor-note">Санал орсон тул асуулт, хариултын бичгийг өөрчлөхгүй. Шагналын нэр, зургийг сольж болно.</p>
+      <label>Шагналын нэр <input name="title" maxlength="80" placeholder="Жишээ нь: Шилдэг эрэгтэй">
+        <span class="muted">Эцсийн дүнд асуултын оронд гарна.</span></label>
+      <label>Асуулт <input name="text" maxlength="200" placeholder="Жишээ нь: Оны шилдэг эрэгтэй хэн бэ?"></label>
+      <fieldset class="types">
+        <label><input type="radio" name="type" value="options" checked> Хариултаас сонгоно</label>
+        <label><input type="radio" name="type" value="free"> Зочин өөрөө бичнэ</label>
+      </fieldset>
+      <div class="editor-options" id="options-block">
+        <span>Хариултууд</span>
+        <div class="editor-options" id="options"></div>
+        <div><button type="button" class="plain" id="add-option">Хариулт нэмэх</button></div>
+      </div>
+      <p class="error" role="alert"></p>
+      <div class="row">
+        <button class="primary">Хадгалах</button>
+        <button type="button" class="plain" id="cancel">Болих</button>
+      </div>
+    </form>
+    <section class="panel">
+      <h2>Асуултууд</h2>
+      <ul class="questions" id="questions"></ul>
+    </section>
+  </div>
+
+  <div class="stack" data-tab="media">
+    <section class="panel stack">
+      <h2>Тайзны зураг</h2>
+      <p class="muted">“Зураг” горимд 10 секунд тутамд солигдож гарна.</p>
+      <ul class="thumbs" id="thumbs"></ul>
+      <div class="row">
+        <button type="button" class="primary" id="upload">Зураг нэмэх</button>
+        <span class="muted" id="upload-status" role="status"></span>
+      </div>
+      <input type="file" id="files" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+    </section>
+    <section class="panel stack">
+      <h2>Эцсийн дүнгийн ая</h2>
+      <p class="muted" id="music-note"></p>
+      <audio id="music-player" controls></audio>
+      <div class="row">
+        <button type="button" class="primary" id="music-upload">Ая оруулах</button>
+        <button type="button" class="plain danger" id="music-remove">Аяыг хасах</button>
+      </div>
+      <input type="file" id="music-file" accept="audio/*,.mp3,.m4a,.wav,.ogg" hidden>
+    </section>
+  </div>
+
+  <section class="panel guests" data-tab="guests">
+    <div class="side">
+      <img id="qr" alt="Санал өгөх хуудасны QR код">
+      <a id="url" target="_blank"></a>
+      <a id="qr-download" download="sanal-huraalt-qr.png">QR зургийг татах</a>
+    </div>
+    <div>
+      <h2 id="voters-title"></h2>
+      <p class="muted">Хүнийг хасвал өгсөн саналууд нь устаж, дахин бүртгүүлэх боломжтой болно.</p>
+      <ul id="voters"></ul>
+    </div>
+  </section>
+
+  <p class="error toast" id="action-error" role="alert"></p>
+</div>
+
+<script type="module">
+import { api, h, resultRows } from '/common.js'
+
+const $ = (id) => document.getElementById(id)
+const login = $('login'), editor = $('editor')
+const IMAGE_TYPES = $('files').accept
+let editing = null
+let last = ''
+
+// ---------- Tab ----------
+function showTab() {
+  const panels = [...document.querySelectorAll('[data-tab]')]
+  const name = panels.some((p) => p.dataset.tab === location.hash.slice(1)) ? location.hash.slice(1) : 'control'
+  for (const panel of panels) panel.hidden = panel.dataset.tab !== name
+  for (const link of $('tabs').children) link.ariaCurrent = link.hash === `#${name}` ? 'page' : null
+}
+addEventListener('hashchange', () => {
+  showTab()
+  scrollTo(0, 0)
+})
+
+async function refresh() {
+  try {
+    const state = await api('GET', '/admin/state')
+    login.hidden = true
+    $('admin').hidden = false
+    if (!$('preview').src) $('preview').src = '/screen'
+    const json = JSON.stringify(state)
+    if (json !== last) render(state)
+    last = json
+  } catch (e) {
+    if (e.status === 401) {
+      login.hidden = false
+      $('admin').hidden = true
+    } else showError(e.message)
+  }
+}
+
+let errorTimer
+function showError(message) {
+  $('action-error').textContent = message
+  clearTimeout(errorTimer)
+  errorTimer = setTimeout(() => ($('action-error').textContent = ''), 8000)
+}
+
+async function act(method, path, body) {
+  try {
+    await api(method, path, body)
+    await refresh()
+    return true
+  } catch (e) {
+    showError(e.message)
+    return false
+  }
+}
+
+/** Хариу иртэл товчийг түгжинэ: хоёр дарахад асуулт алгасахгүй */
+async function stageAct(control, path, body) {
+  control.disabled = true
+  if (!(await act('PATCH', path, body))) control.disabled = false
+}
+
+const button = (text, onclick, className = 'plain') => h('button', { type: 'button', className, onclick }, text)
+
+// ---------- Удирдах ----------
+function renderControl({ questions, images, screen, final }) {
+  for (const b of document.querySelectorAll('[data-mode]')) b.ariaPressed = String(b.dataset.mode === screen.mode)
+  const isFinal = screen.mode === 'final'
+  const q = questions.find((item) => item.id === (isFinal ? final.questionId : screen.questionId))
+  const index = questions.indexOf(q)
+
+  let note = ''
+  let isWarning = false
+  if (screen.mode === 'images') {
+    note = images.length ? `Дэлгэц дээр ${images.length} зураг гарч байна.` : 'Зураг оруулаагүй тул шинэ жилийн мэндчилгээ гарч байна.'
+  } else if (!q) {
+    note = 'Асуулт алга. “Асуулт” хэсэгт нэмнэ үү.'
+  } else if (isFinal && !q.total) {
+    note = 'Энэ асуултад санал ирээгүй тул ялагч алга.'
+    isWarning = true
+  } else if (isFinal) {
+    note = final.revealed
+      ? 'Ялагч дэлгэц дээр гарсан.'
+      : final.playing ? 'Шагналын нэр гарсан, ая тоглож байна.' : 'Шагналын нэр гарсан.'
+  } else if (!q.isOpen) {
+    note = 'Энэ асуулт хаалттай тул зочид санал өгч чадахгүй.'
+    isWarning = true
+  } else note = 'Зочид санал өгч байна.'
+  $('mode-note').textContent = note
+  $('mode-note').className = isWarning ? 'error' : 'muted'
+
+  $('current').hidden = !q
+  if (!q) return
+  const prefix = isFinal ? 'Шагнал' : screen.mode === 'images' ? 'Дараа нь гарах асуулт' : 'Асуулт'
+  $('current-position').textContent = `${prefix} ${index + 1}/${questions.length}, ${q.total} санал`
+  $('current-text').textContent = isFinal ? q.title || q.text : q.text
+
+  const main = $('main-action')
+  main.textContent = isFinal
+    ? final.revealed ? 'Ялагч гарсан' : 'Ялагчийг гаргах'
+    : q.isOpen ? 'Санал хураалтыг хаах' : 'Санал хураалтыг нээх'
+  main.disabled = isFinal && (final.revealed || !q.total)
+  main.onclick = () => isFinal
+    ? stageAct(main, '/admin/screen', { revealed: true })
+    : stageAct(main, `/admin/questions/${q.id}`, { isOpen: !q.isOpen })
+
+  const play = $('play-music')
+  play.hidden = !isFinal
+  play.textContent = final.playing ? 'Ая зогсоох' : 'Ая явуулах'
+  play.disabled = final.revealed
+  play.onclick = () => stageAct(play, '/admin/screen', { playing: !final.playing })
+
+  const noun = isFinal ? 'шагнал' : 'асуулт'
+  for (const [id, label, target] of [
+    ['prev-question', 'Өмнөх', questions[index - 1]],
+    ['next-question', 'Дараагийн', questions[index + 1]],
+  ]) {
+    $(id).textContent = `${label} ${noun}`
+    $(id).disabled = !target
+    $(id).onclick = () => stageAct($(id), '/admin/screen', { questionId: target.id })
+  }
+}
+
+const SOUND_STATUS = {
+  ready: 'Тайзны дуу бэлэн.',
+  locked: 'Дуу гарахгүй байна. Тайзны дэлгэц дээр хаа нэгтээ нэг дарна уу.',
+  closed: 'Тайзны дэлгэц нээгдээгүй байна.',
+}
+let isSliding = false // чирж байх үед шинэчлэлт гулсуурыг буцаахгүй
+function renderSound({ volume, stage }) {
+  if (!isSliding) {
+    $('volume').value = volume
+    $('volume-value').textContent = volume ? `${volume}%` : 'Хаасан'
+  }
+  $('sound-test').disabled = stage !== 'ready' || !volume
+  $('sound-status').textContent = SOUND_STATUS[stage]
+  $('sound-status').className = stage === 'ready' ? 'muted' : 'error'
+}
+$('volume').oninput = () => {
+  isSliding = true
+  const volume = Number($('volume').value)
+  $('volume-value').textContent = volume ? `${volume}%` : 'Хаасан'
+}
+$('volume').onchange = async () => {
+  await act('PATCH', '/admin/sound', { volume: Number($('volume').value) })
+  isSliding = false
+}
+$('sound-test').onclick = () => act('POST', '/admin/sound/test')
+
+for (const b of document.querySelectorAll('[data-mode]')) {
+  b.onclick = () => act('PATCH', '/admin/screen', { mode: b.dataset.mode })
+}
+
+function render(state) {
+  const { url, qr, questions, voters, images, music } = state
+  renderControl(state)
+  renderSound(state.sound)
+
+  $('qr').src = $('qr-download').href = qr
+  $('url').textContent = $('url').href = url
+
+  $('thumbs').replaceChildren(...images.map((image) =>
+    h('li', {}, h('img', { src: image.url, alt: '' }),
+      button('Хасах', () => {
+        if (confirm('Энэ зургийг устгах уу?')) act('DELETE', `/admin/images/${image.id}`)
+      }, 'plain danger'))))
+
+  $('music-note').textContent = music
+    ? '“Ая явуулах” дарахад энэ ая тоглож, ялагч гарахад зогсоно.'
+    : 'Ая оруулаагүй тул “Ая явуулах” дарахад бөмбөрийн дуу тоглоно.'
+  $('music-player').hidden = $('music-remove').hidden = !music
+  if (music && $('music-player').getAttribute('src') !== music) $('music-player').src = music
+
+  $('questions').replaceChildren(...(questions.length ? questions.map((q) =>
+    h('li', { className: 'question' },
+      h('div', {}, q.title && h('p', { className: 'award' }, q.title), h('h3', {}, q.text)),
+      h('p', { className: 'muted' }, `${q.isOpen ? 'Санал авч байна' : 'Хаасан'}, ${q.total} санал`),
+      q.isFreeText && !q.total && h('p', {}, 'Зочин хариултаа өөрөө бичнэ.'),
+      h('ul', {}, resultRows(q.results)),
+      h('div', { className: 'row' },
+        button(q.isOpen ? 'Хаах' : 'Нээх', () => act('PATCH', `/admin/questions/${q.id}`, { isOpen: !q.isOpen })),
+        button('Засах', () => startEdit(q)),
+        button('Устгах', () => {
+          if (confirm(`“${q.text}” асуулт болон ${q.total} саналыг устгах уу?`)) act('DELETE', `/admin/questions/${q.id}`)
+        }, 'plain danger')),
+    )) : [h('li', { className: 'question muted' }, 'Асуулт алга. Дээрх хэсэгт эхний асуултаа бичнэ үү.')]))
+
+  $('voters-title').textContent = `Бүртгүүлсэн хүн: ${voters.length}`
+  $('voters').replaceChildren(...voters.map((v) =>
+    h('li', { className: 'voter' }, h('span', {}, `${v.name} (${v.answered} санал)`),
+      button('Хасах', () => {
+        if (confirm(`${v.name}-г хасаж, ${v.answered} саналыг нь устгах уу?`)) act('DELETE', `/admin/voters/${v.id}`)
+      }, 'plain danger'))))
+}
+
+// ---------- Зураг, ая ----------
+$('upload').onclick = () => $('files').click()
+$('files').onchange = async () => {
+  const files = [...$('files').files]
+  $('files').value = ''
+  $('upload').disabled = true
+  const failed = []
+  for (const [i, file] of files.entries()) {
+    $('upload-status').textContent = `${i + 1}/${files.length} зургийг оруулж байна`
+    try {
+      await api('POST', '/admin/images', file)
+    } catch (e) {
+      failed.push(`${file.name}: ${e.message}`)
+    }
+  }
+  $('upload-status').textContent = ''
+  $('upload').disabled = false
+  if (failed.length) showError(failed.join(' '))
+  refresh()
+}
+
+$('music-upload').onclick = () => $('music-file').click()
+$('music-file').onchange = async () => {
+  const [file] = $('music-file').files
+  $('music-file').value = ''
+  if (!file) return
+  $('music-upload').disabled = true
+  await act('POST', '/admin/music', file)
+  $('music-upload').disabled = false
+}
+$('music-remove').onclick = () => {
+  if (confirm('Аяыг хасах уу?')) act('DELETE', '/admin/music')
+}
+
+// ---------- Асуулт бичих хэсэг ----------
+function addOption({ text = '', image = null } = {}) {
+  const isLocked = Boolean(editing?.total)
+  const file = h('input', { type: 'file', accept: IMAGE_TYPES, hidden: true })
+  const pick = button('', () => file.click(), 'pick')
+  const row = h('div', { className: 'option-row' },
+    pick, file,
+    h('input', { name: 'option', value: text, maxLength: 100, ariaLabel: 'Хариулт', readOnly: isLocked }),
+    !isLocked && button('Хасах', () => row.remove()))
+
+  const setImage = (name) => {
+    row.dataset.image = name ?? ''
+    pick.ariaLabel = name ? 'Зургийг солих' : 'Зураг оруулах'
+    pick.replaceChildren(name ? h('img', { src: `/images/${name}`, alt: '' }) : 'Зураг')
+  }
+  file.onchange = async () => {
+    const [picked] = file.files
+    file.value = ''
+    if (!picked) return
+    pick.disabled = true
+    editor.querySelector('.error').textContent = ''
+    try {
+      setImage((await api('POST', '/admin/option-images', picked)).image)
+    } catch (e) {
+      editor.querySelector('.error').textContent = e.message
+    }
+    pick.disabled = false
+  }
+  setImage(image)
+  $('options').append(row)
+  return row
+}
+
+function syncType() {
+  $('options-block').hidden = editor.elements.type.value === 'free'
+}
+
+function resetEditor(question = null) {
+  editing = question
+  const isLocked = Boolean(question?.total)
+  editor.reset()
+  editor.querySelector('.error').textContent = ''
+  $('editor-title').textContent = question ? 'Асуулт засах' : 'Шинэ асуулт'
+  $('cancel').hidden = !question
+  $('editor-note').hidden = !isLocked
+  $('add-option').hidden = isLocked
+  $('options').replaceChildren()
+  editor.elements.title.value = question?.title ?? ''
+  editor.elements.text.value = question?.text ?? ''
+  editor.elements.text.readOnly = isLocked
+  for (const radio of editor.elements.type) radio.disabled = isLocked
+  editor.elements.type.value = question?.isFreeText ? 'free' : 'options'
+  const options = question && !question.isFreeText ? question.results : [{}, {}]
+  for (const option of options) addOption(option)
+  syncType()
+}
+
+function startEdit(question) {
+  resetEditor(question)
+  editor.scrollIntoView({ block: 'start' })
+  editor.elements.title.focus({ preventScroll: true })
+}
+
+editor.addEventListener('change', syncType)
+$('add-option').onclick = () => addOption().querySelector('[name=option]').focus()
+$('cancel').onclick = () => resetEditor()
+$('options').addEventListener('keydown', (event) => {
+  if (event.key !== 'Enter' || event.isComposing || event.target.name !== 'option') return
+  event.preventDefault()
+  if (editing?.total) return
+  const next = event.target.parentElement.nextElementSibling ?? addOption()
+  next.querySelector('[name=option]').focus()
+})
+
+editor.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const error = editor.querySelector('.error')
+  const isFree = editor.elements.type.value === 'free'
+  const options = isFree ? [] : [...$('options').children]
+    .map((row) => ({ text: row.querySelector('[name=option]').value, image: row.dataset.image || null }))
+  error.textContent = ''
+  if (options.some((o) => o.image && !o.text.trim())) {
+    error.textContent = 'Зурагтай хариулт бүрд нэр бичнэ үү.'
+    return
+  }
+  if (!isFree && options.filter((o) => o.text.trim()).length < 2) {
+    error.textContent = 'Дор хаяж 2 хариулт бичнэ үү.'
+    return
+  }
+  const save = editor.querySelector('.primary')
+  save.disabled = true
+  try {
+    await api(editing ? 'PUT' : 'POST', editing ? `/admin/questions/${editing.id}` : '/admin/questions', {
+      title: editor.elements.title.value,
+      text: editor.elements.text.value,
+      options,
+    })
+    resetEditor()
+    await refresh()
+  } catch (e) {
+    error.textContent = e.message
+  } finally {
+    save.disabled = false
+  }
+})
+
+login.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const error = login.querySelector('.error')
+  error.textContent = ''
+  try {
+    await api('POST', '/admin/login', { password: new FormData(login).get('password') })
+    await refresh()
+  } catch (e) {
+    error.textContent = e.message
+  }
+})
+
+showTab()
+resetEditor()
+refresh()
+setInterval(refresh, 3000)
+</script>
+</body>
+</html>

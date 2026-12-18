@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="mn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Тайзны дэлгэц</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'><circle cx='5' cy='5.5' r='4' fill='%23e5384f'/></svg>">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="screen">
+<main>
+  <section class="scan">
+    <img class="logo" src="/logo.png" alt="Nasha Tech">
+    <p>Утасныхаа камераар уншуулж санал өгнө үү</p>
+    <img class="qr" id="qr" alt="Санал өгөх хуудасны QR код">
+  </section>
+  <section class="stage">
+    <canvas id="fireworks"></canvas>
+    <h1 id="title"></h1>
+    <div class="stage-body" id="body"></div>
+  </section>
+</main>
+<div class="slides" id="slides"></div>
+<section class="final" id="final">
+  <canvas id="final-fireworks"></canvas>
+  <div class="final-content" id="final-content"></div>
+</section>
+<button class="fullscreen" id="fullscreen">Бүтэн дэлгэц болгох</button>
+<script type="module">
+import { api, h } from '/common.js'
+import { fireworks } from '/fireworks.js'
+import { createSound } from '/sound.js'
+
+const $ = (id) => document.getElementById(id)
+const SLIDE_MS = 10000
+const show = fireworks($('fireworks'))
+const finale = fireworks($('final-fireworks'))
+const isPreview = self !== top // удирдлагын жижиг харагдацад дуу, товч хэрэггүй
+const sound = isPreview ? null : createSound()
+let state = null
+let last = ''
+
+// ---------- Зураг ----------
+let slideKey = null
+let slide = 0
+
+function renderSlides(images) {
+  const key = images.map((i) => i.id).join()
+  if (key === slideKey) return
+  slideKey = key
+  slide = 0
+  $('slides').replaceChildren(...(images.length
+    ? images.map(({ url }) => {
+        // Босоо зургийг тайрахгүй, хоосон зайг нь бүдгэрүүлсэн хувилбараар дүүргэнэ
+        return h('figure', {}, h('img', { className: 'blur', src: url, alt: '' }), h('img', { src: url, alt: '' }))
+      })
+    : [h('figure', { className: 'greeting' }, h('img', { src: '/logo-light.png', alt: 'Nasha Tech' }), h('h1', {}, 'Шинэ жилийн мэнд хүргэе'))]))
+  showSlide(0)
+}
+
+function showSlide(step) {
+  const all = [...$('slides').children]
+  slide = (slide + step + all.length) % all.length
+  all.forEach((el, i) => el.classList.toggle('on', i === slide))
+}
+
+let timer
+function restartTimer() {
+  clearInterval(timer)
+  timer = setInterval(() => $('slides').children.length > 1 && showSlide(1), SLIDE_MS)
+}
+
+// ---------- Санал хураалт ----------
+function renderVote({ qr, questions, screen }) {
+  $('qr').src = qr
+  const q = questions.find((item) => item.id === screen.questionId)
+  if (!q) {
+    $('title').textContent = 'Санал хураалт удахгүй эхэлнэ'
+    $('body').replaceChildren()
+    show.stop()
+    return
+  }
+  $('title').textContent = q.text
+  // Дүнг энд харуулахгүй, зөвхөн эцсийн дүнд гаргана
+  const isEnded = !q.isOpen && q.total > 0
+  renderLive(q.total, isEnded ? 'Санал хураалт дууслаа' : 'Санал хураалт явагдаж байна')
+  if (screen.mode === 'vote' && !isEnded) show.start()
+  else show.stop()
+}
+
+function ring() {
+  return h('div', { className: 'ring' }, Array.from({ length: 12 }, (_, i) => {
+    const ball = h('i')
+    ball.style.setProperty('--i', i)
+    return ball
+  }))
+}
+
+/** Санал нэмэгдэхэд зөвхөн тоог солино, эргэлдэх хөдөлгөөнийг тасалдуулахгүй */
+function renderLive(total, message) {
+  if (!document.querySelector('.live')) {
+    $('body').replaceChildren(h('div', { className: 'live' },
+      h('div', { className: 'wreath' }, ring(), h('div', { className: 'wreath-center' })),
+      h('p', {})))
+  }
+  document.querySelector('.live p').textContent = message
+  document.querySelector('.wreath-center').replaceChildren(...(total
+    ? [h('b', {}, String(total)), h('span', {}, 'хүн өгсөн байна')]
+    : [h('img', { src: '/logo-mark.png', alt: 'Nasha Tech' })]))
+}
+
+// ---------- Эцсийн дүн ----------
+let finalKey = ''
+let isPlaying = false
+
+function bauble({ text, image }) {
+  return h('li', { className: 'winner' },
+    h('div', { className: 'bauble' },
+      image ? h('img', { src: `/images/${image}`, alt: '' }) : h('span', {}, [...text][0].toUpperCase())),
+    h('p', {}, text))
+}
+
+function renderFinal({ questions, screen, final, music }) {
+  sound?.load(music)
+  const q = screen.mode === 'final' && questions.find((item) => item.id === final.questionId)
+  const shouldPlay = Boolean(q && !final.revealed && final.playing)
+  if (shouldPlay !== isPlaying) {
+    isPlaying = shouldPlay
+    if (shouldPlay) sound?.suspense()
+    else sound?.stop()
+  }
+  const key = q ? `${q.id}:${final.revealed}` : ''
+  if (key === finalKey) return
+  finalKey = key
+  finale.stop()
+  if (!q) return
+  const title = h('h1', {}, q.title || q.text)
+  if (!final.revealed) {
+    $('final-content').className = 'final-content suspense'
+    $('final-content').replaceChildren(title, h('div', { className: 'wreath' }, ring(), h('div', { className: 'wreath-center' }, h('img', { src: '/logo-mark.png', alt: '' }))))
+    return
+  }
+  // Санал тэнцвэл бүгд ялагч
+  const max = Math.max(...q.results.map((r) => r.votes))
+  const winners = q.results.filter((r) => r.votes === max)
+  const list = h('ul', { className: 'winners' }, winners.map(bauble))
+  list.style.setProperty('--n', winners.length)
+  $('final-content').className = 'final-content revealed'
+  $('final-content').replaceChildren(title, list)
+  sound?.reveal()
+  finale.start()
+}
+
+let soundTests = null
+function renderSound({ volume, tests }) {
+  sound.setVolume(volume)
+  if (soundTests !== null && tests > soundTests) sound.test()
+  soundTests = tests
+}
+
+async function refresh() {
+  try {
+    state = await api('GET', sound ? `/admin/state?sound=${sound.isLocked() ? 'locked' : 'ready'}` : '/admin/state')
+    const json = JSON.stringify(state)
+    if (json === last) return
+    last = json
+    renderSlides(state.images)
+    renderVote(state)
+    if (sound) renderSound(state.sound)
+    renderFinal(state)
+    document.body.dataset.mode = state.screen.mode
+  } catch (e) {
+    if (e.status === 401) location.href = '/admin'
+  }
+}
+
+async function move(step) {
+  if (!state) return
+  if (state.screen.mode === 'images') {
+    showSlide(step)
+    restartTimer()
+    return
+  }
+  const { questions, screen } = state
+  if (screen.mode !== 'vote' || !questions.length) return
+  const index = questions.findIndex((q) => q.id === screen.questionId)
+  const questionId = questions[(index + step + questions.length) % questions.length].id
+  // Сүлжээ түр тасарвал дэлгэц хэвээрээ үлдэнэ
+  await api('PATCH', '/admin/screen', { questionId }).catch(() => {})
+  refresh()
+}
+
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen()
+  else document.documentElement.requestFullscreen()
+}
+
+$('fullscreen').onclick = toggleFullscreen
+$('fullscreen').hidden = isPreview
+// Аль ч даралт дууг нээнэ, тэр дундаа “Бүтэн дэлгэц болгох”
+for (const type of ['pointerdown', 'keydown']) {
+  addEventListener(type, () => sound?.unlock())
+}
+addEventListener('keydown', (e) => {
+  if (e.code === 'ArrowRight') move(1)
+  if (e.code === 'ArrowLeft') move(-1)
+  if (e.code === 'KeyF' && !e.metaKey && !e.ctrlKey) toggleFullscreen()
+})
+refresh()
+restartTimer()
+setInterval(refresh, 1000)
+</script>
+</body>
+</html>
