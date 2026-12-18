@@ -1,4 +1,4 @@
-import { randomBytes, timingSafeEqual, createHash } from 'node:crypto'
+import { randomBytes, randomInt, timingSafeEqual, createHash } from 'node:crypto'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
@@ -56,6 +56,8 @@ function audioExtension(data) {
   return null
 }
 
+const SCREEN_MODES = ['images', 'vote', 'final', 'draw']
+const SPIN_MS = 13000 // тайзны хүрд эргэх хугацаа (public/screen.html-тэй ижил)
 const IMAGE_FILE = /^[0-9a-f]{24}\.(jpg|png|gif|webp)$/
 
 function parseQuestion(body) {
@@ -65,7 +67,7 @@ function parseQuestion(body) {
   const title = clean(body.title)
   if (title.length > 80) throw new HttpError(400, 'Шагналын нэр 80 тэмдэгтээс урт байна.')
   const options = (Array.isArray(body.options) ? body.options : [])
-    .map((o) => ({ text: clean(o?.text), image: IMAGE_FILE.test(o?.image) ? o.image : null }))
+    .map((o) => ({ text: clean(o?.text), image: IMAGE_FILE.test(o?.image) ? o.image : null, team: clean(o?.team).slice(0, 40) || null }))
     .filter((o) => o.text)
   if (options.length === 1) throw new HttpError(400, 'Дор хаяж 2 хариулт бичнэ үү.')
   if (options.some((o) => o.text.length > 100)) throw new HttpError(400, 'Хариулт 100 тэмдэгтээс урт байна.')
@@ -108,14 +110,43 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       file TEXT NOT NULL
     );
+    -- Сугалаа: зохион байгуулагчийн оруулсан хүмүүс
+    CREATE TABLE IF NOT EXISTS members (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      name_key TEXT NOT NULL UNIQUE
+    );
+    -- UNIQUE нь нэг хүн нэг л дугаар авч, дугаар давхцахгүйг баталгаажуулна
+    CREATE TABLE IF NOT EXISTS tickets (
+      member_id INTEGER PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+      number INTEGER NOT NULL UNIQUE,
+      table_no INTEGER NOT NULL,
+      is_imposter INTEGER NOT NULL DEFAULT 0,
+      token TEXT NOT NULL UNIQUE
+    );
+    -- Ширээний хэд дэх хүн imposter болох вэ
+    CREATE TABLE IF NOT EXISTS table_slots (table_no INTEGER PRIMARY KEY, slot INTEGER NOT NULL);
+    -- Тайзан дээр тодорсон азтан. segments нь тэр үед хүрдэн дээр байсан дугаарууд.
+    CREATE TABLE IF NOT EXISTS draws (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      number INTEGER NOT NULL,
+      name TEXT NOT NULL,
+      table_no INTEGER NOT NULL,
+      segments TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
   `)
   // Өмнөх хувилбарын өгөгдлийн санд шинэ багануудыг нэмнэ
-  const addColumn = (table, column) => {
+  const addColumn = (table, column, type = 'TEXT') => {
     const exists = db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)
-    if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} TEXT`)
+    if (!exists) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
   }
   addColumn('questions', 'title')
   addColumn('options', 'image')
+  addColumn('members', 'table_no', 'INTEGER') // хуваарилсан ширээ, хоосон бол хүн өөрөө сонгоно
+  addColumn('members', 'team') // санал хураалтын баг: өөрийн багийн хүнд санал өгөхгүй
+  addColumn('options', 'team')
+  addColumn('voters', 'member_id', 'INTEGER')
 
   const setting = (key, initial) => {
     db.prepare('INSERT OR IGNORE INTO settings VALUES (?, ?)').run(key, initial)
@@ -138,10 +169,10 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
     }
   }
 
-  const optionsOf = (id) => db.prepare('SELECT id, text, image FROM options WHERE question_id = ? ORDER BY id').all(id)
+  const optionsOf = (id) => db.prepare('SELECT id, text, image, team FROM options WHERE question_id = ? ORDER BY id').all(id)
   const addOptions = (id, options) => {
-    const insert = db.prepare('INSERT INTO options (question_id, text, image) VALUES (?, ?, ?)')
-    for (const option of options) insert.run(id, option.text, option.image)
+    const insert = db.prepare('INSERT INTO options (question_id, text, image, team) VALUES (?, ?, ?, ?)')
+    for (const option of options) insert.run(id, option.text, option.image, option.team)
   }
   const findQuestion = (id) => {
     const question = db.prepare('SELECT * FROM questions WHERE id = ?').get(Number(id) || 0)
@@ -153,7 +184,7 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
     const options = optionsOf(id)
     if (options.length) {
       const count = db.prepare('SELECT COUNT(*) AS n FROM answers WHERE option_id = ?')
-      return options.map((o) => ({ text: o.text, image: o.image, votes: count.get(o.id).n }))
+      return options.map((o) => ({ text: o.text, image: o.image, team: o.team, votes: count.get(o.id).n }))
     }
     const groups = new Map()
     for (const { text } of db.prepare('SELECT text FROM answers WHERE question_id = ? ORDER BY rowid').all(id)) {
@@ -162,6 +193,88 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
       groups.set(keyOf(text), group)
     }
     return [...groups.values()].sort((a, b) => b.votes - a.votes)
+  }
+
+  // ---------- Сугалаа ----------
+  const DEFAULT_IMPOSTER = 'Чи энэ ширээний imposter. Үүнийг хэнд ч бүү хэлээрэй!'
+  const DEFAULT_GREETING = 'Шинэ оны мэнд хүргэе! Сайхан амарч, хөгжилдөөрэй.'
+  const lotterySettings = () => ({
+    tables: Number(setting('lottery_tables', '5')),
+    imposterText: setting('lottery_imposter', DEFAULT_IMPOSTER),
+    greeting: setting('lottery_greeting', DEFAULT_GREETING),
+  })
+  const ticketOf = (req) =>
+    db.prepare('SELECT t.*, m.name FROM tickets t JOIN members m ON m.id = t.member_id WHERE t.token = ?').get(readCookie(req, 'ticket') ?? '')
+  const ticketView = (ticket) => {
+    const { imposterText, greeting } = lotterySettings()
+    return {
+      name: ticket.name,
+      number: ticket.number,
+      table: ticket.table_no,
+      isImposter: Boolean(ticket.is_imposter),
+      text: ticket.is_imposter ? imposterText : greeting,
+    }
+  }
+
+  /** Ширээ бүрийн эхний хэсэг хүний нэг нь imposter болно: ширээ дүүрэхгүй байсан ч imposter гарна */
+  function tableSlot(table) {
+    const slot = db.prepare('SELECT slot FROM table_slots WHERE table_no = ?').get(table)?.slot
+    if (slot) return slot
+    // Ширээний хуваарь байвал тэр ширээний хүний тоогоор, үгүй бол дунджаар тооцно
+    const assigned = db.prepare('SELECT COUNT(*) AS n FROM members WHERE table_no = ?').get(table).n
+    const members = db.prepare('SELECT COUNT(*) AS n FROM members').get().n
+    const perTable = assigned || Math.max(1, Math.floor(members / lotterySettings().tables))
+    const created = 1 + randomInt(Math.ceil(perTable * (assigned ? 0.8 : 0.6)))
+    db.prepare('INSERT INTO table_slots VALUES (?, ?)').run(table, created)
+    return created
+  }
+
+  function drawTicket(memberId, table) {
+    const member = db.prepare('SELECT * FROM members WHERE id = ?').get(memberId)
+    if (!member) throw new HttpError(400, 'Нэрээ сонгоно уу.')
+    if (member.table_no) table = member.table_no
+    if (!(Number.isInteger(table) && table >= 1 && table <= lotterySettings().tables)) throw new HttpError(400, 'Ширээгээ сонгоно уу.')
+    if (db.prepare('SELECT 1 FROM tickets WHERE member_id = ?').get(member.id)) {
+      throw new HttpError(409, `${member.name} сугалааны дугаараа авсан байна. Буруу бол зохион байгуулагчид хандана уу.`)
+    }
+    const used = new Set(db.prepare('SELECT number FROM tickets').all().map((t) => t.number))
+    const total = db.prepare('SELECT COUNT(*) AS n FROM members').get().n
+    const free = Array.from({ length: total }, (_, i) => i + 1).filter((n) => !used.has(n))
+    const number = free[randomInt(free.length)]
+    const hasImposter = db.prepare('SELECT 1 FROM tickets WHERE table_no = ? AND is_imposter = 1').get(table)
+    const seat = db.prepare('SELECT COUNT(*) AS n FROM tickets WHERE table_no = ?').get(table).n + 1
+    const isImposter = !hasImposter && seat >= tableSlot(table)
+    const token = randomBytes(24).toString('hex')
+    db.prepare('INSERT INTO tickets (member_id, number, table_no, is_imposter, token) VALUES (?, ?, ?, ?, ?)')
+      .run(member.id, number, table, isImposter ? 1 : 0, token)
+    return token
+  }
+
+  /** Хүрдэн дээрх хүмүүс: сугалаа авсан, тохиргооноос хамаарч өмнө тодорсон хүнгүй */
+  const removesWinners = () => setting('draw_remove', '1') === '1'
+  const drawPool = () =>
+    db
+      .prepare(
+        `SELECT t.number, m.name, t.table_no FROM tickets t JOIN members m ON m.id = t.member_id
+         ${removesWinners() ? 'WHERE t.number NOT IN (SELECT number FROM draws)' : ''} ORDER BY t.number`,
+      )
+      .all()
+  const drawState = () => {
+    const latest = db.prepare('SELECT * FROM draws ORDER BY id DESC LIMIT 1').get()
+    return {
+      spinMs: SPIN_MS,
+      removeWinners: removesWinners(),
+      pool: drawPool().map((t) => t.number),
+      current: latest && {
+        id: latest.id,
+        number: latest.number,
+        name: latest.name,
+        table: latest.table_no,
+        segments: JSON.parse(latest.segments),
+        ageMs: Date.now() - latest.created_at,
+      },
+      winners: db.prepare('SELECT id, number, name, table_no AS "table" FROM draws ORDER BY id').all(),
+    }
   }
 
   const app = express()
@@ -177,7 +290,12 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
     res.cookie(name, value, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 30 * DAY })
 
   // ---------- Санал өгөгч ----------
-  const voterOf = (req) => db.prepare('SELECT * FROM voters WHERE token = ?').get(readCookie(req, 'voter') ?? '')
+  const voterOf = (req) =>
+    db
+      .prepare('SELECT v.*, m.team FROM voters v LEFT JOIN members m ON m.id = v.member_id WHERE v.token = ?')
+      .get(readCookie(req, 'voter') ?? '')
+  /** Багтай хүн өөрийн багийн хүнд санал өгөхгүй. Баггүй хүн хэнд ч өгнө. */
+  const isOwnTeam = (voter, option) => Boolean(voter.team && option.team && keyOf(voter.team) === keyOf(option.team))
 
   const voterState = (voter) => {
     const pending = db
@@ -186,28 +304,55 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
          WHERE is_open = 1 AND id NOT IN (SELECT question_id FROM answers WHERE voter_id = ?) ORDER BY id`,
       )
       .all(voter.id)
+      .map((q) => ({
+        ...q,
+        options: optionsOf(q.id).map((o) => ({ id: o.id, text: o.text, isOwnTeam: isOwnTeam(voter, o) })),
+      }))
+      // Бүх хариулт нь өөрийн багийнх бол санал өгөх боломжгүй тул алгасна
+      .filter((q) => !q.options.length || q.options.some((o) => !o.isOwnTeam))
     const answered = db.prepare('SELECT COUNT(*) AS n FROM answers WHERE voter_id = ?').get(voter.id).n
-    return { name: voter.name, answered, pending: pending.map((q) => ({ ...q, options: optionsOf(q.id).map(({ id, text }) => ({ id, text })) })) }
+    return { name: voter.name, answered, pending }
+  }
+
+  // Хүмүүсийн жагсаалт байвал нэрээ сонгоно, үгүй бол бичнэ
+  const unjoinedMembers = () =>
+    db.prepare('SELECT id, name FROM members WHERE id NOT IN (SELECT member_id FROM voters WHERE member_id IS NOT NULL) ORDER BY id').all()
+
+  /** Шинэ санал өгөгч бүртгэнэ. Нэр өөр утаснаас бүртгэгдсэн бол null. */
+  const addVoter = (req, res, name, memberId) => {
+    const token = randomBytes(24).toString('hex')
+    const { changes } = db
+      .prepare('INSERT OR IGNORE INTO voters (name, name_key, token, member_id) VALUES (?, ?, ?, ?)')
+      .run(name, keyOf(name), token, memberId)
+    if (!changes) return null
+    setCookie(req, res, 'voter', token)
+    return voterOf({ headers: { cookie: `voter=${token}` } })
   }
 
   app.get('/api/me', (req, res) => {
-    const voter = voterOf(req)
-    res.json(voter ? voterState(voter) : { name: null })
+    let voter = voterOf(req)
+    // Энэ утсаар сугалаа авсан бол тэр нэрээр шууд нэвтэрнэ, дахин нэр сонгуулахгүй
+    const ticket = !voter && ticketOf(req)
+    if (ticket) voter = addVoter(req, res, ticket.name, ticket.member_id)
+    res.json(voter ? voterState(voter) : { name: null, members: unjoinedMembers() })
   })
 
   app.post('/api/join', (req, res) => {
     const existing = voterOf(req)
     if (existing) return res.json(voterState(existing))
-    const name = clean(req.body?.name)
+    const hasMembers = Boolean(db.prepare('SELECT 1 FROM members').get())
+    const member = hasMembers && db.prepare('SELECT * FROM members WHERE id = ?').get(Number(req.body?.memberId) || 0)
+    if (hasMembers && !member) throw new HttpError(400, 'Нэрээ сонгоно уу.')
+    const name = member ? member.name : clean(req.body?.name)
     if (name.length < 2) throw new HttpError(400, 'Нэрээ бичнэ үү.')
     if (name.length > 50) throw new HttpError(400, 'Нэр 50 тэмдэгтээс урт байна.')
-    const token = randomBytes(24).toString('hex')
-    const { changes } = db
-      .prepare('INSERT OR IGNORE INTO voters (name, name_key, token) VALUES (?, ?, ?)')
-      .run(name, keyOf(name), token)
-    if (!changes) throw new HttpError(409, `“${name}” нэр бүртгэгдсэн байна. Овгийнхоо эхний үсгийг нэмж бичнэ үү.`)
-    setCookie(req, res, 'voter', token)
-    res.json(voterState({ id: db.prepare('SELECT id FROM voters WHERE token = ?').get(token).id, name }))
+    const voter = addVoter(req, res, name, member ? member.id : null)
+    if (!voter) {
+      throw new HttpError(409, member
+        ? `${name} нэрээр өөр утаснаас бүртгүүлсэн байна. Буруу бол зохион байгуулагчид хандана уу.`
+        : `“${name}” нэр бүртгэгдсэн байна. Овгийнхоо эхний үсгийг нэмж бичнэ үү.`)
+    }
+    res.json(voterState(voter))
   })
 
   app.post('/api/vote', (req, res) => {
@@ -220,8 +365,10 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
     let optionId = null
     let text = null
     if (options.length) {
-      optionId = options.find((o) => o.id === req.body.optionId)?.id
-      if (!optionId) throw new HttpError(400, 'Хариултаа сонгоно уу.')
+      const option = options.find((o) => o.id === req.body.optionId)
+      if (!option) throw new HttpError(400, 'Хариултаа сонгоно уу.')
+      if (isOwnTeam(voter, option)) throw new HttpError(400, 'Өөрийн багийн хүнд санал өгөх боломжгүй.')
+      optionId = option.id
     } else {
       text = clean(req.body.text)
       if (!text) throw new HttpError(400, 'Хариултаа бичнэ үү.')
@@ -232,6 +379,23 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
       .run(voter.id, question.id, optionId, text)
     if (!changes) throw new HttpError(409, 'Та энэ асуултад саналаа өгсөн байна.')
     res.json(voterState(voter))
+  })
+
+  app.get('/api/lottery', (req, res) => {
+    const ticket = ticketOf(req)
+    if (ticket) return res.json({ ticket: ticketView(ticket) })
+    const members = db.prepare('SELECT id, name, table_no AS "table" FROM members WHERE id NOT IN (SELECT member_id FROM tickets) ORDER BY id').all()
+    res.json({ ticket: null, members, tables: lotterySettings().tables })
+  })
+
+  app.post('/api/lottery', (req, res) => {
+    let ticket = ticketOf(req)
+    if (!ticket) {
+      const token = transaction(() => drawTicket(Number(req.body?.memberId), req.body?.table))
+      setCookie(req, res, 'ticket', token)
+      ticket = db.prepare('SELECT t.*, m.name FROM tickets t JOIN members m ON m.id = t.member_id WHERE t.token = ?').get(token)
+    }
+    res.json({ ticket: ticketView(ticket) })
   })
 
   // ---------- Удирдлага ----------
@@ -254,6 +418,11 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
     const isLocal = ['localhost', '127.0.0.1'].includes(req.hostname)
     return isLocal ? `http://${lanAddress()}:${port}` : `${req.protocol}://${req.host}`
   }
+  const qrCodes = new Map() // тайзны дэлгэц секунд тутам асуудаг тул дахин зурахгүй
+  const qrOf = async (url) => {
+    if (!qrCodes.has(url)) qrCodes.set(url, await QRCode.toDataURL(url, { width: 800, margin: 2 }))
+    return qrCodes.get(url)
+  }
 
   // Тайзны дэлгэц төлөвөө асуух бүрдээ дуу нь бэлэн эсэхээ мэдэгдэнэ
   let stage = { sound: null, seenAt: 0 }
@@ -262,6 +431,7 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
   admin.get('/state', async (req, res) => {
     if (['ready', 'locked'].includes(req.query.sound)) stage = { sound: req.query.sound, seenAt: Date.now() }
     const url = voteUrl(req)
+    const lotteryUrl = `${url.replace(/\/+$/, '')}/lottery`
     const questions = db.prepare('SELECT * FROM questions ORDER BY id').all().map((q) => {
       const results = resultsOf(q.id)
       return {
@@ -286,14 +456,27 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
     const music = setting('music', '')
     res.json({
       url,
-      qr: await QRCode.toDataURL(url, { width: 800, margin: 2 }),
+      qr: await qrOf(url),
+      lottery: {
+        url: lotteryUrl,
+        qr: await qrOf(lotteryUrl),
+        ...lotterySettings(),
+        members: db
+          .prepare(
+            `SELECT m.id, m.name, m.table_no AS assignedTable, m.team, t.number, t.table_no AS "table", t.is_imposter AS isImposter
+             FROM members m LEFT JOIN tickets t ON t.member_id = m.id ORDER BY m.id`,
+          )
+          .all()
+          .map((m) => ({ ...m, isImposter: Boolean(m.isImposter) })),
+      },
       questions,
       voters,
       images: images.map((i) => ({ id: i.id, url: `/images/${i.file}` })),
       screen: {
-        mode: setting('screen_mode', 'images'),
+        mode: screenMode(),
         questionId: selected('screen_question'),
       },
+      draw: drawState(),
       final: { questionId: selected('final_question'), revealed: setting('final_revealed', '') === '1', playing: setting('final_playing', '') === '1' },
       music: music && `/images/${music}`,
       sound: {
@@ -305,14 +488,16 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
   })
 
   // ---------- Тайзны дэлгэц ----------
+  // Өмнөх хувилбарт байсан “Сугалаа” горим одоо тусдаа дэлгэц болсон
+  const screenMode = () => (SCREEN_MODES.includes(setting('screen_mode', 'images')) ? setting('screen_mode', 'images') : 'images')
   const finalQuestion = () =>
     db.prepare('SELECT * FROM questions WHERE id = ?').get(Number(setting('final_question', '0'))) ??
     db.prepare('SELECT * FROM questions ORDER BY id LIMIT 1').get()
 
   admin.patch('/screen', (req, res) => {
     const { mode, questionId, revealed, playing } = req.body ?? {}
-    if (mode !== undefined && !['images', 'vote', 'final'].includes(mode)) throw new HttpError(400, 'Дэлгэцийн горим буруу байна.')
-    const before = setting('screen_mode', 'images')
+    if (mode !== undefined && !SCREEN_MODES.includes(mode)) throw new HttpError(400, 'Дэлгэцийн горим буруу байна.')
+    const before = screenMode()
     const after = mode ?? before
 
     transaction(() => {
@@ -425,8 +610,8 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
         // Санал орсны дараа зөвхөн шагналын нэр, зургийг солино
         const isSame = text === current.text && options.length === before.length && options.every((o, i) => o.text === before[i].text)
         if (!isSame) throw new HttpError(409, 'Санал орсон асуулт, хариултын бичгийг засах боломжгүй.')
-        const update = db.prepare('UPDATE options SET image = ? WHERE id = ?')
-        options.forEach((o, i) => update.run(o.image, before[i].id))
+        const update = db.prepare('UPDATE options SET image = ?, team = ? WHERE id = ?')
+        options.forEach((o, i) => update.run(o.image, o.team, before[i].id))
       } else {
         db.prepare('DELETE FROM options WHERE question_id = ?').run(current.id)
         addOptions(current.id, options)
@@ -452,6 +637,127 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
       db.prepare('DELETE FROM questions WHERE id = ?').run(id)
     })
     images.forEach(removeFile)
+    res.json({ ok: true })
+  })
+
+  admin.put('/lottery', (req, res) => {
+    const { members, tables, imposterText, greeting } = req.body ?? {}
+    if (!(Number.isInteger(tables) && tables >= 1 && tables <= 100)) throw new HttpError(400, 'Ширээний тоо 1-100 байна.')
+    const list = (Array.isArray(members) ? members : [])
+      .map((m) => ({ name: clean(m?.name), table: m?.table ?? null }))
+      .filter((m) => m.name)
+    const keys = new Set(list.map((m) => keyOf(m.name)))
+    if (keys.size !== list.length) throw new HttpError(400, 'Нэг нэр хоёр удаа бичигдсэн байна.')
+    if (list.some((m) => m.name.length > 60)) throw new HttpError(400, 'Нэр 60 тэмдэгтээс урт байна.')
+    const wrong = list.find((m) => m.table !== null && !(Number.isInteger(m.table) && m.table >= 1 && m.table <= tables))
+    if (wrong) throw new HttpError(400, `${wrong.name}-ийн ширээ 1-${tables} хооронд байх ёстой.`)
+    const texts = [clean(imposterText), clean(greeting)]
+    if (texts.some((text) => !text || text.length > 300)) throw new HttpError(400, 'Тайлбар, мэндчилгээг 300 хүртэл тэмдэгтээр бичнэ үү.')
+    transaction(() => {
+      const usedTable = db.prepare('SELECT MAX(table_no) AS n FROM tickets').get().n ?? 0
+      if (tables < usedTable) throw new HttpError(409, `${usedTable}-р ширээнд сугалаа авсан хүн байгаа тул ширээг цөөлөх боломжгүй.`)
+      for (const member of db.prepare('SELECT m.*, t.number FROM members m LEFT JOIN tickets t ON t.member_id = m.id').all()) {
+        if (keys.has(member.name_key)) continue
+        if (member.number) throw new HttpError(409, `${member.name} сугалаа авсан тул жагсаалтаас хасах боломжгүй.`)
+        db.prepare('DELETE FROM members WHERE id = ?').run(member.id)
+      }
+      const save = db.prepare(
+        'INSERT INTO members (name, name_key, table_no) VALUES (?, ?, ?) ON CONFLICT (name_key) DO UPDATE SET name = excluded.name, table_no = excluded.table_no',
+      )
+      for (const m of list) {
+        const ticket = db.prepare('SELECT t.table_no FROM tickets t JOIN members m ON m.id = t.member_id WHERE m.name_key = ?').get(keyOf(m.name))
+        if (ticket && m.table !== null && ticket.table_no !== m.table) {
+          throw new HttpError(409, `${m.name} ${ticket.table_no}-р ширээнд сугалаа авсан тул ширээг нь солих боломжгүй. Эхлээд дугаарыг нь цуцална уу.`)
+        }
+        save.run(m.name, keyOf(m.name), m.table)
+      }
+      saveSetting('lottery_tables', String(tables))
+      saveSetting('lottery_imposter', texts[0])
+      saveSetting('lottery_greeting', texts[1])
+    })
+    res.json({ ok: true })
+  })
+
+  // Буруу нэр сонгосон хүний дугаарыг цуцалж, дахин авах боломж олгоно
+  admin.delete('/lottery/tickets/:memberId', (req, res) => {
+    transaction(() => {
+      const ticket = db.prepare('SELECT * FROM tickets WHERE member_id = ?').get(Number(req.params.memberId) || 0)
+      if (!ticket) throw new HttpError(404, 'Сугалаа олдсонгүй.')
+      db.prepare('DELETE FROM tickets WHERE member_id = ?').run(ticket.member_id)
+      if (ticket.is_imposter) {
+        // Тухайн ширээнд дараагийн бүртгүүлэх хүн imposter болно
+        const seated = db.prepare('SELECT COUNT(*) AS n FROM tickets WHERE table_no = ?').get(ticket.table_no).n
+        db.prepare('UPDATE table_slots SET slot = ? WHERE table_no = ?').run(seated + 1, ticket.table_no)
+      }
+    })
+    res.json({ ok: true })
+  })
+
+  // Хүрд эргүүлж азтан тодруулна. Азтныг серверт сонгох тул хэдэн дэлгэц нээлттэй байсан ч ижил гарна.
+  admin.post('/draws', (req, res) => {
+    const winner = transaction(() => {
+      const latest = db.prepare('SELECT created_at FROM draws ORDER BY id DESC LIMIT 1').get()
+      if (latest && Date.now() - latest.created_at < SPIN_MS) throw new HttpError(409, 'Хүрд эргэж байна. Зогстол хүлээнэ үү.')
+      const pool = drawPool()
+      if (!pool.length) throw new HttpError(409, 'Тодруулах дугаар үлдээгүй байна.')
+      const picked = pool[randomInt(pool.length)]
+      db.prepare('INSERT INTO draws (number, name, table_no, segments, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(picked.number, picked.name, picked.table_no, JSON.stringify(pool.map((t) => t.number)), Date.now())
+      saveSetting('screen_mode', 'draw')
+      return picked
+    })
+    res.status(201).json({ number: winner.number })
+  })
+
+  admin.patch('/draws', (req, res) => {
+    saveSetting('draw_remove', req.body?.removeWinners ? '1' : '')
+    res.json({ ok: true })
+  })
+
+  // Азтан ирээгүй бол хасаад дахин эргүүлнэ: хассан хүн дахин хүрдэн дээр гарна
+  admin.delete('/draws/:id', (req, res) => {
+    db.prepare('DELETE FROM draws WHERE id = ?').run(Number(req.params.id) || 0)
+    res.json({ ok: true })
+  })
+
+  admin.delete('/draws', (req, res) => {
+    db.prepare('DELETE FROM draws').run()
+    res.json({ ok: true })
+  })
+
+  admin.delete('/lottery/tickets', (req, res) => {
+    transaction(() => {
+      db.prepare('DELETE FROM draws').run()
+      db.prepare('DELETE FROM tickets').run()
+      db.prepare('DELETE FROM table_slots').run()
+    })
+    res.json({ ok: true })
+  })
+
+  admin.put('/teams', (req, res) => {
+    const teams = Array.isArray(req.body?.teams) ? req.body.teams : []
+    // “Д. Сараа”, “Д.Сараа” хоёрыг нэг хүн гэж үзнэ
+    const squash = (value) => keyOf(value).replace(/\s/g, '')
+    const members = new Map(db.prepare('SELECT id, name FROM members').all().map((m) => [squash(m.name), m]))
+    const assignments = new Map()
+    const unknown = []
+    for (const team of teams) {
+      const name = clean(team?.name)
+      if (!name || name.length > 40) throw new HttpError(400, 'Багийн нэрийг 40 хүртэл тэмдэгтээр бичнэ үү.')
+      for (const person of Array.isArray(team.members) ? team.members : []) {
+        const member = members.get(squash(person))
+        if (!member) unknown.push(clean(person))
+        else if (assignments.has(member.id) && assignments.get(member.id) !== name) {
+          throw new HttpError(400, `${member.name} хоёр багт бичигдсэн байна.`)
+        } else assignments.set(member.id, name)
+      }
+    }
+    if (unknown.length) throw new HttpError(400, `Хүмүүсийн жагсаалтад байхгүй нэр: ${unknown.join(', ')}. “Сугалаа” хэсэгт нэмнэ үү.`)
+    transaction(() => {
+      db.prepare('UPDATE members SET team = NULL').run()
+      const update = db.prepare('UPDATE members SET team = ? WHERE id = ?')
+      for (const [id, team] of assignments) update.run(team, id)
+    })
     res.json({ ok: true })
   })
 

@@ -106,6 +106,21 @@ export function createSound() {
       source.start()
       playing = { source, gain }
     },
+    /** Хүрдний заагч хадаас мөргөх чимээ */
+    tick() {
+      if (ctx.state !== 'running') return
+      const at = ctx.currentTime
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.type = 'triangle'
+      osc.frequency.setValueAtTime(1500, at)
+      osc.frequency.exponentialRampToValueAtTime(500, at + 0.035)
+      gain.gain.setValueAtTime(0.22, at)
+      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.05)
+      osc.connect(gain).connect(master)
+      osc.start(at)
+      osc.stop(at + 0.06)
+    },
     test() {
       if (ctx.state === 'running') fanfare()
     },

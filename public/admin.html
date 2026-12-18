@@ -27,14 +27,17 @@
     <a href="#questions">Асуулт</a>
     <a href="#media">Зураг, ая</a>
     <a href="#guests">Зочид</a>
+    <a href="#lottery">Сугалаа</a>
   </nav>
 
   <section class="panel control" data-tab="control">
     <div class="control-main">
+      <p class="alert" id="stage-alert" role="alert" hidden></p>
       <div class="modes">
         <button type="button" data-mode="images">Зураг</button>
         <button type="button" data-mode="vote">Санал хураалт</button>
         <button type="button" data-mode="final">Эцсийн дүн</button>
+        <button type="button" data-mode="draw">Азтан</button>
       </div>
       <p id="mode-note"></p>
       <div class="current" id="current">
@@ -42,11 +45,12 @@
         <h2 id="current-text"></h2>
         <button type="button" class="step" id="play-music"></button>
         <button type="button" class="primary" id="main-action"></button>
-        <div class="steps">
+        <div class="steps" id="steps">
           <button type="button" class="step" id="prev-question"></button>
           <button type="button" class="step" id="next-question"></button>
         </div>
       </div>
+      <label class="check" id="draw-option"><input type="checkbox" id="remove-winners"> Тодорсон хүнийг хүрдээс хасах</label>
       <div class="volume">
         <label>Дуу <input type="range" id="volume" min="0" max="100" step="5"> <output id="volume-value"></output></label>
         <div class="row">
@@ -118,12 +122,65 @@
       <a id="url" target="_blank"></a>
       <a id="qr-download" download="sanal-huraalt-qr.png">QR зургийг татах</a>
     </div>
-    <div>
+    <div class="stack">
+      <form class="editor" id="teams-form">
+        <h2>Санал хураалтын баг</h2>
+        <p class="muted">Хүн өөрийн багийн хүнд санал өгөхгүй. Багт ороогүй хүн хэнд ч санал өгнө. Ширээний хуваариас тусдаа.</p>
+        <label>Баг, гишүүд <textarea name="teams" rows="12" placeholder="BizOps:&#10;Б.Болд&#10;Д.Сараа&#10;ET1:&#10;Г.Туяа"></textarea>
+          <span class="muted" id="teams-count">Багийн нэрийн ард “:” тавина. Доор нь мөр бүрт нэг гишүүн.</span></label>
+        <p class="error" role="alert"></p>
+        <div class="row">
+          <button class="primary">Хадгалах</button>
+          <span class="muted" id="teams-saved" role="status"></span>
+        </div>
+      </form>
+      <div>
       <h2 id="voters-title"></h2>
       <p class="muted">Хүнийг хасвал өгсөн саналууд нь устаж, дахин бүртгүүлэх боломжтой болно.</p>
       <ul id="voters"></ul>
+      </div>
     </div>
   </section>
+
+  <div class="stack" data-tab="lottery">
+    <section class="panel guests">
+      <div class="side">
+        <img id="lottery-qr" alt="Сугалааны дугаар авах хуудасны QR код">
+        <a id="lottery-url" target="_blank"></a>
+        <a id="lottery-qr-download" download="sugalaa-qr.png">QR зургийг татах</a>
+        <a href="/lottery-screen" target="_blank">Сугалааны дэлгэцийг нээх</a>
+        <p class="muted">Тайзны дэлгэцээс тусдаа. Хоёр дэлгэц зэрэг ажиллана.</p>
+      </div>
+      <div class="stack">
+        <h2 id="lottery-title"></h2>
+        <ul class="table-summary" id="table-summary"></ul>
+        <p class="muted">Буруу нэр сонгосон хүний дугаарыг цуцалбал тэр хүн дахин авах боломжтой болно.</p>
+        <ul id="tickets"></ul>
+        <div><button type="button" class="plain danger" id="tickets-reset">Бүх сугалааг устгах</button></div>
+      </div>
+    </section>
+    <section class="panel stack">
+      <h2>Тодорсон азтан</h2>
+      <p class="muted">Азтан тайзан дээр “Азтан” горимд хүрдээр тодорно. Ирээгүй азтныг хасвал дахин хүрдэн дээр гарна.</p>
+      <ul id="winners"></ul>
+      <div><button type="button" class="plain danger" id="winners-reset">Бүх азтныг арилгах</button></div>
+    </section>
+    <form class="panel editor" id="lottery-form">
+      <h2>Сугалааны тохиргоо</h2>
+      <label>Ширээний тоо <input name="tables" type="number" min="1" max="100" inputmode="numeric"></label>
+      <label>Хүмүүс, ширээ <textarea name="names" rows="10" placeholder="Б.Болд, 1"></textarea>
+        <span class="muted" id="names-count"></span></label>
+      <label>Imposter-ийн тайлбар <textarea name="imposterText" rows="2" maxlength="300"></textarea>
+        <span class="muted">Ширээ бүрийн нэг хүний картын ард “IMPOSTER” гэсэн үгийн доор гарна.</span></label>
+      <label>Мэндчилгээ <textarea name="greeting" rows="2" maxlength="300"></textarea>
+        <span class="muted">Бусад хүмүүсийн картын ард гарна.</span></label>
+      <p class="error" role="alert"></p>
+      <div class="row">
+        <button class="primary">Хадгалах</button>
+        <span class="muted" id="lottery-saved" role="status"></span>
+      </div>
+    </form>
+  </div>
 
   <p class="error toast" id="action-error" role="alert"></p>
 </div>
@@ -193,11 +250,17 @@ async function stageAct(control, path, body) {
 const button = (text, onclick, className = 'plain') => h('button', { type: 'button', className, onclick }, text)
 
 // ---------- Удирдах ----------
-function renderControl({ questions, images, screen, final }) {
+function renderControl(state) {
+  const { questions, images, screen, final } = state
   for (const b of document.querySelectorAll('[data-mode]')) b.ariaPressed = String(b.dataset.mode === screen.mode)
   const isFinal = screen.mode === 'final'
   const q = questions.find((item) => item.id === (isFinal ? final.questionId : screen.questionId))
   const index = questions.indexOf(q)
+
+  $('steps').hidden = false
+  $('play-music').hidden = true
+  $('draw-option').hidden = true
+  if (screen.mode === 'draw') return renderDrawControl(state.draw)
 
   let note = ''
   let isWarning = false
@@ -251,12 +314,40 @@ function renderControl({ questions, images, screen, final }) {
   }
 }
 
+$('remove-winners').onchange = () => act('PATCH', '/admin/draws', { removeWinners: $('remove-winners').checked })
+
+/** Азтан тодруулах: хүрд эргэж дуусах хүртэл дахин эргүүлэхгүй */
+function renderDrawControl({ pool, current, spinMs, removeWinners, winners }) {
+  const isSpinning = Boolean(current && current.ageMs < spinMs)
+  $('draw-option').hidden = false
+  $('remove-winners').checked = removeWinners
+  $('mode-note').textContent = pool.length
+    ? `Хүрдэн дээр ${pool.length} дугаар байна. ${winners.length} азтан тодорсон.`
+    : winners.length
+      ? 'Бүх хүн тодорсон. “Тодорсон хүнийг хүрдээс хасах”-ыг унтраавал дахин эргүүлж болно.'
+      : 'Сугалааны дугаар авсан хүн алга.'
+  $('mode-note').className = pool.length ? 'muted' : 'error'
+  $('current').hidden = false
+  $('steps').hidden = true
+  $('current-position').textContent = isSpinning ? 'Хүрд эргэж байна' : current ? 'Сүүлд тодорсон азтан' : 'Азтан хараахан тодроогүй'
+  $('current-text').textContent = !current || isSpinning ? '' : `${current.number}, ${current.name}, ${current.table}-р ширээ`
+  const main = $('main-action')
+  main.textContent = isSpinning ? 'Хүрд эргэж байна…' : 'Хүрд эргүүлэх'
+  main.disabled = isSpinning || !pool.length
+  main.onclick = async () => {
+    main.disabled = true
+    if (!(await act('POST', '/admin/draws'))) main.disabled = false
+  }
+  if (isSpinning) setTimeout(refresh, spinMs - current.ageMs + 100)
+}
+
 const SOUND_STATUS = {
   ready: 'Тайзны дуу бэлэн.',
   locked: 'Дуу гарахгүй байна. Тайзны дэлгэц дээр хаа нэгтээ нэг дарна уу.',
   closed: 'Тайзны дэлгэц нээгдээгүй байна.',
 }
 let isSliding = false // чирж байх үед шинэчлэлт гулсуурыг буцаахгүй
+let screenMode = ''
 function renderSound({ volume, stage }) {
   if (!isSliding) {
     $('volume').value = volume
@@ -265,6 +356,12 @@ function renderSound({ volume, stage }) {
   $('sound-test').disabled = stage !== 'ready' || !volume
   $('sound-status').textContent = SOUND_STATUS[stage]
   $('sound-status').className = stage === 'ready' ? 'muted' : 'error'
+  // Дуу хэрэгтэй үед (эцсийн дүн, азтан) дуу гарахгүй бол дээд талд тод анхааруулна
+  const needsSound = ['final', 'draw'].includes(screenMode) && volume > 0
+  $('stage-alert').hidden = !needsSound || stage === 'ready'
+  $('stage-alert').textContent = stage === 'closed'
+    ? 'Тайзны дэлгэц нээгдээгүй тул дуу гарахгүй. “Тайзны дэлгэцийг нээх” дарж тусдаа цонхонд нээнэ үү.'
+    : 'Тайзны дэлгэцээс дуу гарахгүй байна. Тайзны дэлгэц дээр хаа нэгтээ нэг дарна уу.'
 }
 $('volume').oninput = () => {
   isSliding = true
@@ -284,6 +381,7 @@ for (const b of document.querySelectorAll('[data-mode]')) {
 function render(state) {
   const { url, qr, questions, voters, images, music } = state
   renderControl(state)
+  screenMode = state.screen.mode
   renderSound(state.sound)
 
   $('qr').src = $('qr-download').href = qr
@@ -315,12 +413,168 @@ function render(state) {
         }, 'plain danger')),
     )) : [h('li', { className: 'question muted' }, 'Асуулт алга. Дээрх хэсэгт эхний асуултаа бичнэ үү.')]))
 
+  renderLottery(state.lottery)
+  const { winners } = state.draw
+  $('winners').replaceChildren(...(winners.length ? winners.map((w, i) =>
+    h('li', { className: 'voter' },
+      h('span', {}, `${i + 1}. `, h('b', {}, String(w.number)), ` ${w.name}, ${w.table}-р ширээ`),
+      button('Хасах', () => {
+        if (confirm(`${w.name}-г азтны жагсаалтаас хасах уу?`)) act('DELETE', `/admin/draws/${w.id}`)
+      }, 'plain danger'))) : [h('li', { className: 'muted' }, 'Одоогоор азтан тодроогүй.')]))
+  $('winners-reset').hidden = !winners.length
+
+  renderTeams(state.lottery.members)
+
   $('voters-title').textContent = `Бүртгүүлсэн хүн: ${voters.length}`
   $('voters').replaceChildren(...voters.map((v) =>
     h('li', { className: 'voter' }, h('span', {}, `${v.name} (${v.answered} санал)`),
       button('Хасах', () => {
         if (confirm(`${v.name}-г хасаж, ${v.answered} саналыг нь устгах уу?`)) act('DELETE', `/admin/voters/${v.id}`)
       }, 'plain danger'))))
+}
+
+// ---------- Санал хураалтын баг ----------
+const teamsForm = $('teams-form')
+let isTeamsDirty = false
+let teamNames = [] // асуултын хариултад сонгох багууд
+let memberTeams = new Map() // нэрээр нь багийг олно
+const squash = (name) => name.normalize('NFC').toLowerCase().replace(/\s/g, '')
+
+/** “BizOps:” мөр нь баг, түүний доорх мөрүүд нь гишүүд */
+function parseTeams(text) {
+  const teams = []
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    if (!line) continue
+    if (line.endsWith(':')) teams.push({ name: line.slice(0, -1).trim(), members: [] })
+    else if (!teams.length) throw new Error(`“${line}”-ийн өмнө багийн нэрийг “:”-тэй бичнэ үү.`)
+    else teams.at(-1).members.push(line)
+  }
+  return teams
+}
+
+function renderTeams(members) {
+  teamNames = [...new Set(members.map((m) => m.team).filter(Boolean))]
+  memberTeams = new Map(members.filter((m) => m.team).map((m) => [squash(m.name), m.team]))
+  for (const select of document.querySelectorAll('.option-row select')) fillTeams(select, select.value)
+  if (isTeamsDirty) return
+  teamsForm.elements.teams.value = teamNames
+    .map((team) => [`${team}:`, ...members.filter((m) => m.team === team).map((m) => m.name)].join('\n'))
+    .join('\n')
+  const free = members.filter((m) => !m.team)
+  $('teams-count').textContent = 'Багийн нэрийн ард “:” тавина. Доор нь мөр бүрт нэг гишүүн.' +
+    (members.length ? ` ${teamNames.length} баг, багт ороогүй ${free.length} хүн.` : '')
+}
+
+teamsForm.addEventListener('input', () => {
+  isTeamsDirty = true
+  $('teams-saved').textContent = ''
+})
+teamsForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const error = teamsForm.querySelector('.error')
+  const save = teamsForm.querySelector('.primary')
+  error.textContent = ''
+  save.disabled = true
+  try {
+    await api('PUT', '/admin/teams', { teams: parseTeams(teamsForm.elements.teams.value) })
+    isTeamsDirty = false
+    $('teams-saved').textContent = 'Хадгаллаа.'
+    last = ''
+    await refresh()
+  } catch (e) {
+    error.textContent = e.message
+  } finally {
+    save.disabled = false
+  }
+})
+
+function fillTeams(select, value) {
+  const names = [...new Set([...teamNames, value].filter(Boolean))]
+  if ([...select.options].map((o) => o.value).join() === ['', ...names].join() ) return void (select.value = value)
+  select.replaceChildren(h('option', { value: '' }, 'Баггүй'), ...names.map((name) => h('option', { value: name }, name)))
+  select.value = value
+}
+
+// ---------- Сугалаа ----------
+const lotteryForm = $('lottery-form')
+let isLotteryDirty = false // бичиж байх үед шинэчлэлт арчихгүй
+const nameLines = () => lotteryForm.elements.names.value.split('\n').map((line) => line.trim()).filter(Boolean)
+/** “Б.Болд, 1” мөрийг нэр, ширээ болгоно. Ширээгүй бол хүн өөрөө сонгоно. */
+const parseMember = (line) => {
+  const match = line.match(/^(.*?)\s*[,\t]\s*(\d+)$/)
+  return match ? { name: match[1], table: Number(match[2]) } : { name: line, table: null }
+}
+const countNames = () => {
+  const list = nameLines().map(parseMember)
+  const free = list.filter((m) => !m.table).length
+  $('names-count').textContent = `Мөр бүрт нэг хүн: “Нэр, ширээ”. Ширээгүй бичвэл хүн өөрөө сонгоно. Одоо ${list.length} хүн` +
+    (free ? `, үүнээс ${free} нь ширээгүй.` : '.')
+}
+
+function renderLottery(lottery) {
+  const { members, tables } = lottery
+  $('lottery-qr').src = $('lottery-qr-download').href = lottery.qr
+  $('lottery-url').textContent = $('lottery-url').href = lottery.url
+  const taken = members.filter((m) => m.number).sort((a, b) => a.number - b.number)
+  $('lottery-title').textContent = `Дугаар авсан: ${taken.length}/${members.length}`
+  $('table-summary').replaceChildren(...Array.from({ length: tables }, (_, i) => {
+    const seated = taken.filter((m) => m.table === i + 1)
+    const imposter = seated.find((m) => m.isImposter)
+    return h('li', {}, h('b', {}, `${i + 1}-р ширээ`), ` ${seated.length} хүн. `,
+      h('span', { className: imposter ? 'muted' : '' }, imposter ? `Imposter: ${imposter.name}` : 'Imposter хараахан гараагүй'))
+  }))
+  $('tickets').replaceChildren(...taken.map((m) =>
+    h('li', { className: 'voter' },
+      h('span', {}, h('b', {}, String(m.number)), ` ${m.name}, ${m.table}-р ширээ`, m.isImposter && h('span', { className: 'award' }, ' Imposter')),
+      button('Цуцлах', () => {
+        if (confirm(`${m.name}-ийн ${m.number} дугаарыг цуцлах уу?`)) act('DELETE', `/admin/lottery/tickets/${m.id}`)
+      }, 'plain danger'))))
+  $('tickets-reset').hidden = !taken.length
+  if (!members.length) $('lottery-title').textContent = 'Нэрс оруулаагүй байна. Доорх тохиргоонд нэрсээ оруулж хадгална уу.'
+
+  if (!isLotteryDirty) {
+    lotteryForm.elements.tables.value = tables
+    lotteryForm.elements.names.value = members.map((m) => (m.assignedTable ? `${m.name}, ${m.assignedTable}` : m.name)).join('\n')
+    lotteryForm.elements.imposterText.value = lottery.imposterText
+    lotteryForm.elements.greeting.value = lottery.greeting
+    countNames()
+  }
+}
+
+lotteryForm.addEventListener('input', () => {
+  isLotteryDirty = true
+  $('lottery-saved').textContent = ''
+  countNames()
+})
+lotteryForm.addEventListener('submit', async (event) => {
+  event.preventDefault()
+  const error = lotteryForm.querySelector('.error')
+  const save = lotteryForm.querySelector('.primary')
+  error.textContent = ''
+  save.disabled = true
+  try {
+    await api('PUT', '/admin/lottery', {
+      members: nameLines().map(parseMember),
+      tables: Number(lotteryForm.elements.tables.value),
+      imposterText: lotteryForm.elements.imposterText.value,
+      greeting: lotteryForm.elements.greeting.value,
+    })
+    isLotteryDirty = false
+    $('lottery-saved').textContent = 'Хадгаллаа.'
+    last = ''
+    await refresh()
+  } catch (e) {
+    error.textContent = e.message
+  } finally {
+    save.disabled = false
+  }
+})
+$('winners-reset').onclick = () => {
+  if (confirm('Бүх азтныг арилгах уу? Бүгд дахин хүрдэн дээр гарна.')) act('DELETE', '/admin/draws')
+}
+$('tickets-reset').onclick = () => {
+  if (confirm('Бүх хүний сугалааны дугаар болон тодорсон азтнуудыг устгах уу? Хүн бүр дахин дугаар авах шаардлагатай болно.')) act('DELETE', '/admin/lottery/tickets')
 }
 
 // ---------- Зураг, ая ----------
@@ -358,13 +612,20 @@ $('music-remove').onclick = () => {
 }
 
 // ---------- Асуулт бичих хэсэг ----------
-function addOption({ text = '', image = null } = {}) {
+function addOption({ text = '', image = null, team = null } = {}) {
   const isLocked = Boolean(editing?.total)
   const file = h('input', { type: 'file', accept: IMAGE_TYPES, hidden: true })
   const pick = button('', () => file.click(), 'pick')
+  const teamSelect = h('select', { ariaLabel: 'Баг' })
+  fillTeams(teamSelect, team ?? '')
+  const input = h('input', { name: 'option', value: text, maxLength: 100, ariaLabel: 'Хариулт', readOnly: isLocked })
+  // Хүний нэр бичихэд баг нь өөрөө сонгогдоно
+  input.addEventListener('input', () => {
+    const found = memberTeams.get(squash(input.value))
+    if (found) teamSelect.value = found
+  })
   const row = h('div', { className: 'option-row' },
-    pick, file,
-    h('input', { name: 'option', value: text, maxLength: 100, ariaLabel: 'Хариулт', readOnly: isLocked }),
+    pick, file, input, teamSelect,
     !isLocked && button('Хасах', () => row.remove()))
 
   const setImage = (name) => {
@@ -436,7 +697,7 @@ editor.addEventListener('submit', async (event) => {
   const error = editor.querySelector('.error')
   const isFree = editor.elements.type.value === 'free'
   const options = isFree ? [] : [...$('options').children]
-    .map((row) => ({ text: row.querySelector('[name=option]').value, image: row.dataset.image || null }))
+    .map((row) => ({ text: row.querySelector('[name=option]').value, image: row.dataset.image || null, team: row.querySelector('select').value || null }))
   error.textContent = ''
   if (options.some((o) => o.image && !o.text.trim())) {
     error.textContent = 'Зурагтай хариулт бүрд нэр бичнэ үү.'

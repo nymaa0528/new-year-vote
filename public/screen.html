@@ -25,6 +25,18 @@
   <canvas id="final-fireworks"></canvas>
   <div class="final-content" id="final-content"></div>
 </section>
+<section class="draw" id="draw">
+  <canvas id="draw-fireworks"></canvas>
+  <div class="draw-wheel">
+    <svg class="pointer" id="pointer" viewBox="0 0 100 130" aria-hidden="true">
+      <defs><linearGradient id="pointer-gold" x1="0" x2="1"><stop offset="0" stop-color="#b97f17"/><stop offset=".45" stop-color="#ffe08a"/><stop offset="1" stop-color="#c98d1e"/></linearGradient></defs>
+      <path d="M50 128 L14 44 A40 40 0 1 1 86 44 Z" fill="url(#pointer-gold)" stroke="#7a5208" stroke-width="3"/>
+      <circle cx="50" cy="40" r="15" fill="#d8344d" stroke="#fff3c4" stroke-width="4"/>
+    </svg>
+    <svg class="wheel" id="wheel" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
+  </div>
+  <div class="draw-side" id="draw-side"></div>
+</section>
 <button class="fullscreen" id="fullscreen">Бүтэн дэлгэц болгох</button>
 <script type="module">
 import { api, h } from '/common.js'
@@ -35,6 +47,7 @@ const $ = (id) => document.getElementById(id)
 const SLIDE_MS = 10000
 const show = fireworks($('fireworks'))
 const finale = fireworks($('final-fireworks'))
+const drawShow = fireworks($('draw-fireworks'))
 const isPreview = self !== top // удирдлагын жижиг харагдацад дуу, товч хэрэггүй
 const sound = isPreview ? null : createSound()
 let state = null
@@ -113,8 +126,10 @@ function renderLive(total, message) {
 let finalKey = ''
 let isPlaying = false
 
-function bauble({ text, image }) {
-  return h('li', { className: 'winner' },
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+function bauble({ text, image }, i = 0) {
+  return h('li', { className: 'winner', style: `--i: ${i}` },
     h('div', { className: 'bauble' },
       image ? h('img', { src: `/images/${image}`, alt: '' }) : h('span', {}, [...text][0].toUpperCase())),
     h('p', {}, text))
@@ -131,24 +146,214 @@ function renderFinal({ questions, screen, final, music }) {
   }
   const key = q ? `${q.id}:${final.revealed}` : ''
   if (key === finalKey) return
+  // Нэр дэвшигчид дэлгэц дээр байхад ялагч гарвал тэднээс нь томруулж гаргана
+  const isLive = Boolean(q) && finalKey === `${q.id}:false` && final.revealed
   finalKey = key
   finale.stop()
   if (!q) return
   const title = h('h1', {}, q.title || q.text)
   if (!final.revealed) {
+    const list = h('ul', { className: 'candidates' }, q.results.map(bauble))
+    list.style.setProperty('--n', Math.max(q.results.length, 1))
     $('final-content').className = 'final-content suspense'
-    $('final-content').replaceChildren(title, h('div', { className: 'wreath' }, ring(), h('div', { className: 'wreath-center' }, h('img', { src: '/logo-mark.png', alt: '' }))))
+    $('final-content').replaceChildren(title, list)
     return
   }
+  revealWinners(q, title, isLive, key)
+}
+
+/** Бусад нь алга болж, ялагч байрнаасаа төв рүү томорно */
+async function revealWinners(q, title, isLive, key) {
   // Санал тэнцвэл бүгд ялагч
   const max = Math.max(...q.results.map((r) => r.votes))
-  const winners = q.results.filter((r) => r.votes === max)
+  const isWinner = q.results.map((r) => r.votes === max)
+  const winners = q.results.filter((_, i) => isWinner[i])
+  let from = []
+  if (isLive) {
+    const shown = [...document.querySelectorAll('.candidates > li')]
+    shown.forEach((li, i) => li.classList.add(isWinner[i] ? 'chosen' : 'out'))
+    sound?.reveal()
+    await wait(900)
+    if (finalKey !== key) return // хүлээх зуур өөр шагнал руу шилжсэн
+    from = shown.filter((_, i) => isWinner[i]).map((li) => li.querySelector('.bauble').getBoundingClientRect())
+  }
   const list = h('ul', { className: 'winners' }, winners.map(bauble))
   list.style.setProperty('--n', winners.length)
-  $('final-content').className = 'final-content revealed'
+  $('final-content').className = isLive ? 'final-content revealed grow' : 'final-content revealed'
   $('final-content').replaceChildren(title, list)
-  sound?.reveal()
+  if (!isLive) return
+  list.querySelectorAll('.bauble').forEach((el, i) => {
+    const start = from[i]
+    const end = el.getBoundingClientRect()
+    if (!start || !end.width) return
+    const dx = start.left + start.width / 2 - (end.left + end.width / 2)
+    const dy = start.top + start.height / 2 - (end.top + end.height / 2)
+    el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${start.width / end.width})` }, { transform: 'none' }],
+      { duration: 1400, easing: 'cubic-bezier(.2, .85, .25, 1.12)' })
+  })
   finale.start()
+}
+
+// ---------- Азтан: хүрд ----------
+const SVG = 'http://www.w3.org/2000/svg'
+const WINDUP_MS = 900
+const COLORS = [['#b01630', '#fff'], ['#f7b733', '#10263a'], ['#12304c', '#fff'], ['#1f7a4d', '#fff'], ['#f2f7fb', '#a91d32']]
+const svg = (tag, attrs = {}, ...children) => {
+  const el = document.createElementNS(SVG, tag)
+  for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value)
+  el.append(...children)
+  return el
+}
+let wheelAngle = 0
+let wheelSegments = []
+let rotor = null
+let drawKey = ''
+let maxDrawId = 0
+let drawReady = false
+let spinFrame = 0
+let celebrateTimer
+
+/** Хүрдийг зурна: дугаар бүр нэг хэсэг, 0 градус нь дээд заагч */
+function buildWheel(segments) {
+  wheelSegments = segments
+  const n = Math.max(segments.length, 1)
+  const step = 360 / n
+  const r = 452
+  const point = (deg, radius) => {
+    const a = ((deg - 90) * Math.PI) / 180
+    return `${500 + radius * Math.cos(a)} ${500 + radius * Math.sin(a)}`
+  }
+  const font = Math.min(70, Math.max(16, (2 * Math.PI * 380) / n * 0.62))
+  rotor = svg('g', { class: 'rotor' }, ...segments.map((number, i) => {
+    // Сүүлийн хэсэг эхнийхтэйгээ ижил өнгөтэй хөршлөхгүй
+    const [fill, ink] = COLORS[i === n - 1 && n % COLORS.length === 1 ? 2 : i % COLORS.length]
+    const from = -step / 2 // бүлэг нь өөрөө i * step-ээр эргэнэ
+    const path = n === 1
+      ? svg('circle', { cx: 500, cy: 500, r, fill })
+      : svg('path', { d: `M500 500 L${point(from, r)} A${r} ${r} 0 ${step > 180 ? 1 : 0} 1 ${point(from + step, r)} Z`, fill })
+    const label = svg('text', { x: 500, y: 500 - r + 24 + font * 0.8, fill: ink, 'font-size': font, 'text-anchor': 'middle' }, String(number))
+    return svg('g', { class: 'segment', transform: `rotate(${i * step} 500 500)` }, path, label)
+  }))
+  const bulbs = Array.from({ length: 36 }, (_, i) => {
+    const [x, y] = point(i * 10, 478).split(' ')
+    return svg('circle', { class: i % 2 ? 'bulb odd' : 'bulb', cx: x, cy: y, r: 9 })
+  })
+  $('wheel').replaceChildren(
+    svg('defs', {},
+      svg('radialGradient', { id: 'rim' }, svg('stop', { offset: '.88', 'stop-color': '#7a5208' }), svg('stop', { offset: '.94', 'stop-color': '#ffe08a' }), svg('stop', { offset: '1', 'stop-color': '#b97f17' })),
+      svg('radialGradient', { id: 'shine', cx: '.35', cy: '.3' }, svg('stop', { offset: '0', 'stop-color': '#fff', 'stop-opacity': '.28' }), svg('stop', { offset: '.6', 'stop-color': '#fff', 'stop-opacity': '0' }))),
+    svg('circle', { cx: 500, cy: 500, r: 500, fill: 'url(#rim)' }),
+    svg('circle', { cx: 500, cy: 500, r: 462, fill: '#5c0c1a' }),
+    rotor,
+    svg('circle', { cx: 500, cy: 500, r: 452, fill: 'url(#shine)', 'pointer-events': 'none' }),
+    ...bulbs,
+    svg('circle', { cx: 500, cy: 500, r: 104, fill: '#f2f7fb', stroke: '#e6b43c', 'stroke-width': 14 }),
+    svg('image', { href: '/logo-mark.png', x: 432, y: 432, width: 136, height: 136 }),
+  )
+  setAngle(wheelAngle)
+}
+
+function setAngle(angle) {
+  wheelAngle = angle
+  rotor?.setAttribute('transform', `rotate(${angle} 500 500)`)
+}
+
+/** Заагчийн дор байгаа хэсэг */
+const segmentAt = (angle) => Math.round(-angle / (360 / Math.max(wheelSegments.length, 1)))
+
+function kickPointer() {
+  $('pointer').animate([{ transform: 'rotate(-24deg)' }, { transform: 'rotate(0)' }], { duration: 160, easing: 'ease-out' })
+  sound?.tick()
+}
+
+function drawSide(...children) {
+  $('draw-side').replaceChildren(...children)
+}
+
+function showIntro(pool) {
+  drawSide(h('h1', {}, 'Сугалааны азтан'),
+    h('p', { className: 'draw-note' }, pool.length ? `Хүрдэн дээр ${pool.length} дугаар байна` : 'Сугалаа авсан хүн алга'))
+}
+
+function showWinner(winner, celebrate) {
+  const index = wheelSegments.indexOf(winner.number)
+  rotor.children[index]?.classList.add('win')
+  drawSide(h('div', { className: celebrate ? 'draw-winner pop' : 'draw-winner' },
+    h('p', { className: 'draw-label' }, 'Азтан'),
+    h('b', { className: 'draw-number' }, String(winner.number)),
+    h('h2', {}, winner.name),
+    h('p', { className: 'draw-table' }, `${winner.table}-р ширээ`)))
+  if (!celebrate) return
+  sound?.reveal()
+  drawShow.start()
+  clearTimeout(celebrateTimer)
+  celebrateTimer = setTimeout(() => drawShow.stop(), 9000)
+}
+
+/** Ухрааж аваад хурдтай эргэж, аажмаар удааширч азтан дээр зогсоно */
+function spin(winner, spinMs) {
+  const step = 360 / wheelSegments.length
+  const index = wheelSegments.indexOf(winner.number)
+  // Хэсгийн голд биш, бага зэрэг хажуу тийш зогсоно. Ганц хэсэгтэй бол яг заагч дээр.
+  const target = -index * step + (wheelSegments.length > 1 ? (Math.random() - 0.5) * step * 0.6 : 0)
+  const from = wheelAngle
+  const turns = 7 + Math.floor(spinMs / 6000)
+  const end = from + 360 * turns + ((((target - from) % 360) + 360) % 360)
+  const mainMs = spinMs - WINDUP_MS - 400
+  let start = null
+  let lastSegment = segmentAt(from)
+  let lastKick = 0
+  cancelAnimationFrame(spinFrame)
+  drawSide(h('h1', {}, 'Сугалааны азтан'), h('p', { className: 'draw-note' }, 'Хүрд эргэж байна…'))
+
+  const frame = (now) => {
+    start ??= now
+    const t = now - start
+    let angle
+    if (t < WINDUP_MS) angle = from - 18 * Math.sin(((t / WINDUP_MS) * Math.PI) / 2) ** 2
+    else {
+      const x = Math.min(1, (t - WINDUP_MS) / mainMs)
+      angle = from - 18 + (end - from + 18) * (1 - (1 - x) ** 4)
+    }
+    setAngle(angle)
+    const segment = segmentAt(angle)
+    if (segment !== lastSegment && now - lastKick > 40) {
+      lastSegment = segment
+      lastKick = now
+      kickPointer()
+    }
+    if (t < WINDUP_MS + mainMs) spinFrame = requestAnimationFrame(frame)
+    else {
+      setAngle(end % 360)
+      showWinner(winner, true)
+    }
+  }
+  spinFrame = requestAnimationFrame(frame)
+}
+
+function renderDraw({ draw }) {
+  // Хассан азтан дахин харагдахгүй: зөвхөн хамгийн сүүлийн шинэ тодруулгыг харуулна
+  const current = draw.current && draw.current.id >= maxDrawId ? draw.current : null
+  if (current) maxDrawId = current.id
+  const key = current ? `draw:${current.id}` : `pool:${draw.pool.join()}`
+  const isFirst = !drawReady
+  drawReady = true
+  if (key === drawKey) return
+  drawKey = key
+  cancelAnimationFrame(spinFrame)
+  drawShow.stop()
+  if (!current) {
+    buildWheel(draw.pool)
+    showIntro(draw.pool)
+    return
+  }
+  buildWheel(current.segments)
+  // Хуудсыг дахин ачаалсан бол эргүүлэхгүй, азтан дээр шууд зогсооно
+  if (!isFirst && current.ageMs < draw.spinMs) spin(current, draw.spinMs - current.ageMs)
+  else {
+    setAngle(-current.segments.indexOf(current.number) * (360 / current.segments.length))
+    showWinner(current, false)
+  }
 }
 
 let soundTests = null
@@ -168,6 +373,7 @@ async function refresh() {
     renderVote(state)
     if (sound) renderSound(state.sound)
     renderFinal(state)
+    renderDraw(state)
     document.body.dataset.mode = state.screen.mode
   } catch (e) {
     if (e.status === 401) location.href = '/admin'
