@@ -2,7 +2,7 @@ const COLORS = ['#ff5a6e', '#ffd35c', '#63d0f5', '#7be08a', '#ffffff', '#ff9d3c'
 const LAUNCH_MS = 750
 
 /** Canvas-ийн төвийг тойруулан салют буудна */
-export function fireworks(canvas) {
+export function fireworks(canvas, colors = COLORS) {
   const ctx = canvas.getContext('2d')
   let frame = 0
   let last = 0
@@ -15,7 +15,7 @@ export function fireworks(canvas) {
     angle += 0.9 // дараагийн салют тойргийн дараагийн цэгт дэлбэрнэ
     const x = w / 2 + Math.cos(angle) * w * 0.38
     const y = h * 0.42 + Math.sin(angle) * h * 0.3
-    rockets.push({ x, y: h, targetY: y, speed: (h - y) / 0.8, color: COLORS[Math.floor(Math.random() * COLORS.length)] })
+    rockets.push({ x, y: h, targetY: y, speed: (h - y) / 0.8, color: colors[Math.floor(Math.random() * colors.length)] })
   }
 
   function burst({ x, targetY, color }, h) {

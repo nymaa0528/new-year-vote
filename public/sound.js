@@ -79,8 +79,54 @@ export function createSound() {
     source.start(start + 0.5)
   }
 
+  /** 5 секундын олон хүний алга ташилт: хүн бүр өөрийн хэмнэлээр ташина */
+  let claps = null
+  function clapBuffer() {
+    const rate = ctx.sampleRate
+    const buffer = ctx.createBuffer(1, rate * 5, rate)
+    const data = buffer.getChannelData(0)
+    const burst = Math.floor(rate * 0.03)
+    for (let person = 0; person < 45; person++) {
+      const period = 0.2 + Math.random() * 0.12
+      const loud = 0.25 + Math.random() * 0.75
+      for (let t = Math.random() * period; t < 5; t += period * (0.9 + Math.random() * 0.2)) {
+        const start = Math.floor(t * rate)
+        let low = 0
+        for (let i = 0; i < burst && start + i < data.length; i++) {
+          low += ((Math.random() * 2 - 1) - low) * 0.5 // бүдүүн, бага зэрэг дүлий алга
+          data[start + i] += low * Math.exp(-i / (rate * 0.006)) * loud * 0.22
+        }
+      }
+    }
+    return buffer
+  }
+
+  /** Алга ташилт: хурдан эхэлж, сүүлдээ аажмаар намдана */
+  function applause(seconds, level) {
+    if (ctx.state !== 'running') return
+    claps ??= clapBuffer()
+    const at = ctx.currentTime
+    const source = ctx.createBufferSource()
+    const band = ctx.createBiquadFilter()
+    const gain = ctx.createGain()
+    source.buffer = claps
+    source.loop = seconds > 5
+    band.type = 'bandpass'
+    band.frequency.value = 1400
+    band.Q.value = 0.6
+    gain.gain.setValueAtTime(0, at)
+    gain.gain.linearRampToValueAtTime(level, at + 0.35)
+    gain.gain.setValueAtTime(level, at + seconds * 0.55)
+    gain.gain.linearRampToValueAtTime(0, at + seconds)
+    source.connect(band).connect(gain).connect(master)
+    source.start(at, Math.random() * 2)
+    source.stop(at + seconds + 0.1)
+  }
+
   return {
     unlock: () => ctx.resume(),
+    /** Нэр дэвшигч бүрийг танилцуулахад */
+    applause: () => applause(3, 0.7),
     isLocked: () => ctx.state !== 'running',
     stop,
     setVolume: (percent) => master.gain.setTargetAtTime(percent / 100, ctx.currentTime, 0.05),
@@ -128,6 +174,7 @@ export function createSound() {
       stop()
       // Дуу түгжээтэй байхад дарааллаад хожим гэнэт дуугарахаас сэргийлнэ
       if (ctx.state === 'running') fanfare()
+      applause(8, 1)
     },
   }
 }
