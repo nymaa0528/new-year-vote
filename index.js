@@ -8,6 +8,7 @@ mkdirSync(dataDir, { recursive: true })
 const { app, password } = createApp({
   dbPath: new URL('vote.db', dataDir).pathname,
   imagesDir: new URL('images', dataDir).pathname,
+  rosterPath: new URL('members.json', import.meta.url).pathname,
   adminPassword: process.env.ADMIN_PASSWORD,
   publicUrl: process.env.PUBLIC_URL,
   port,
@@ -18,6 +19,7 @@ app.listen(port, () => {
   Санал өгөх:   ${process.env.PUBLIC_URL || `http://${lanAddress()}:${port}`}
   Удирдлага:    http://localhost:${port}/admin
   Том дэлгэц:   http://localhost:${port}/screen
+  Сугалаа:      http://localhost:${port}/lottery-screen
   Нууц үг:      ${password}
 `)
 })

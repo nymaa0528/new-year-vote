@@ -1,5 +1,5 @@
 import { randomBytes, randomInt, timingSafeEqual, createHash } from 'node:crypto'
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { networkInterfaces } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -75,7 +75,7 @@ function parseQuestion(body) {
   return { title, text, options }
 }
 
-export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publicUrl, port = 3000 }) {
+export function createApp({ dbPath = ':memory:', imagesDir, rosterPath, adminPassword, publicUrl, port = 3000 }) {
   mkdirSync(imagesDir, { recursive: true })
   const db = new DatabaseSync(dbPath)
   db.exec(`
@@ -249,6 +249,89 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
       .run(member.id, number, table, isImposter ? 1 : 0, token)
     return token
   }
+
+  function saveLottery({ members, tables, imposterText, greeting }) {
+    if (!(Number.isInteger(tables) && tables >= 1 && tables <= 100)) throw new HttpError(400, 'Ширээний тоо 1-100 байна.')
+    const list = (Array.isArray(members) ? members : [])
+      .map((m) => ({ name: clean(m?.name), table: m?.table ?? null }))
+      .filter((m) => m.name)
+    const keys = new Set(list.map((m) => keyOf(m.name)))
+    if (keys.size !== list.length) throw new HttpError(400, 'Нэг нэр хоёр удаа бичигдсэн байна.')
+    if (list.some((m) => m.name.length > 60)) throw new HttpError(400, 'Нэр 60 тэмдэгтээс урт байна.')
+    const wrong = list.find((m) => m.table !== null && !(Number.isInteger(m.table) && m.table >= 1 && m.table <= tables))
+    if (wrong) throw new HttpError(400, `${wrong.name}-ийн ширээ 1-${tables} хооронд байх ёстой.`)
+    const texts = [clean(imposterText), clean(greeting)]
+    if (texts.some((text) => !text || text.length > 300)) throw new HttpError(400, 'Тайлбар, мэндчилгээг 300 хүртэл тэмдэгтээр бичнэ үү.')
+    const usedTable = db.prepare('SELECT MAX(table_no) AS n FROM tickets').get().n ?? 0
+    if (tables < usedTable) throw new HttpError(409, `${usedTable}-р ширээнд сугалаа авсан хүн байгаа тул ширээг цөөлөх боломжгүй.`)
+    for (const member of db.prepare('SELECT m.*, t.number FROM members m LEFT JOIN tickets t ON t.member_id = m.id').all()) {
+      if (keys.has(member.name_key)) continue
+      if (member.number) throw new HttpError(409, `${member.name} сугалаа авсан тул жагсаалтаас хасах боломжгүй.`)
+      db.prepare('DELETE FROM members WHERE id = ?').run(member.id)
+    }
+    const save = db.prepare(
+      'INSERT INTO members (name, name_key, table_no) VALUES (?, ?, ?) ON CONFLICT (name_key) DO UPDATE SET name = excluded.name, table_no = excluded.table_no',
+    )
+    for (const m of list) {
+      const ticket = db.prepare('SELECT t.table_no FROM tickets t JOIN members m ON m.id = t.member_id WHERE m.name_key = ?').get(keyOf(m.name))
+      if (ticket && m.table !== null && ticket.table_no !== m.table) {
+        throw new HttpError(409, `${m.name} ${ticket.table_no}-р ширээнд сугалаа авсан тул ширээг нь солих боломжгүй. Эхлээд дугаарыг нь цуцална уу.`)
+      }
+      save.run(m.name, keyOf(m.name), m.table)
+    }
+    saveSetting('lottery_tables', String(tables))
+    saveSetting('lottery_imposter', texts[0])
+    saveSetting('lottery_greeting', texts[1])
+  }
+
+  function saveTeams(teams) {
+    // “Д. Сараа”, “Д.Сараа” хоёрыг нэг хүн гэж үзнэ
+    const squash = (value) => keyOf(value).replace(/\s/g, '')
+    const members = new Map(db.prepare('SELECT id, name FROM members').all().map((m) => [squash(m.name), m]))
+    const assignments = new Map()
+    const unknown = []
+    for (const team of teams) {
+      const name = clean(team?.name)
+      if (!name || name.length > 40) throw new HttpError(400, 'Багийн нэрийг 40 хүртэл тэмдэгтээр бичнэ үү.')
+      for (const person of Array.isArray(team.members) ? team.members : []) {
+        const member = members.get(squash(person))
+        if (!member) unknown.push(clean(person))
+        else if (assignments.has(member.id) && assignments.get(member.id) !== name) {
+          throw new HttpError(400, `${member.name} хоёр багт бичигдсэн байна.`)
+        } else assignments.set(member.id, name)
+      }
+    }
+    if (unknown.length) throw new HttpError(400, `Хүмүүсийн жагсаалтад байхгүй нэр: ${unknown.join(', ')}. “Сугалаа” хэсэгт нэмнэ үү.`)
+    db.prepare('UPDATE members SET team = NULL').run()
+    const update = db.prepare('UPDATE members SET team = ? WHERE id = ?')
+    for (const [id, team] of assignments) update.run(team, id)
+  }
+
+  // ---------- Гишүүд, багийн JSON файл ----------
+  /** Гишүүд, баг, ширээ, сугалааны тохиргоог файлд бичнэ */
+  function writeRoster() {
+    if (!rosterPath) return
+    const members = db.prepare('SELECT name, table_no AS "table", team FROM members ORDER BY id').all()
+    writeFileSync(rosterPath, JSON.stringify({ ...lotterySettings(), members }, null, 2) + '\n')
+  }
+
+  /** Файл байвал түүнээс оруулна, байхгүй бол одоогийн өгөгдлөөс үүсгэнэ */
+  function loadRoster() {
+    if (!rosterPath) return
+    if (!existsSync(rosterPath)) return writeRoster()
+    try {
+      const roster = JSON.parse(readFileSync(rosterPath, 'utf8'))
+      if (!Array.isArray(roster?.members)) throw new Error('“members” жагсаалт алга.')
+      transaction(() => {
+        saveLottery(roster)
+        saveTeams(roster.members.filter((m) => m?.team).map((m) => ({ name: m.team, members: [m.name] })))
+      })
+    } catch (error) {
+      // Файл алдаатай байсан ч үдэшлэг зогсохгүй: өмнөх өгөгдлөөр ажиллана
+      console.error(`${rosterPath} файлыг оруулж чадсангүй, өмнөх өгөгдлөөр ажиллана: ${error.message}`)
+    }
+  }
+  loadRoster()
 
   /** Хүрдэн дээрх хүмүүс: сугалаа авсан, тохиргооноос хамаарч өмнө тодорсон хүнгүй */
   const removesWinners = () => setting('draw_remove', '1') === '1'
@@ -641,39 +724,9 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
   })
 
   admin.put('/lottery', (req, res) => {
-    const { members, tables, imposterText, greeting } = req.body ?? {}
-    if (!(Number.isInteger(tables) && tables >= 1 && tables <= 100)) throw new HttpError(400, 'Ширээний тоо 1-100 байна.')
-    const list = (Array.isArray(members) ? members : [])
-      .map((m) => ({ name: clean(m?.name), table: m?.table ?? null }))
-      .filter((m) => m.name)
-    const keys = new Set(list.map((m) => keyOf(m.name)))
-    if (keys.size !== list.length) throw new HttpError(400, 'Нэг нэр хоёр удаа бичигдсэн байна.')
-    if (list.some((m) => m.name.length > 60)) throw new HttpError(400, 'Нэр 60 тэмдэгтээс урт байна.')
-    const wrong = list.find((m) => m.table !== null && !(Number.isInteger(m.table) && m.table >= 1 && m.table <= tables))
-    if (wrong) throw new HttpError(400, `${wrong.name}-ийн ширээ 1-${tables} хооронд байх ёстой.`)
-    const texts = [clean(imposterText), clean(greeting)]
-    if (texts.some((text) => !text || text.length > 300)) throw new HttpError(400, 'Тайлбар, мэндчилгээг 300 хүртэл тэмдэгтээр бичнэ үү.')
     transaction(() => {
-      const usedTable = db.prepare('SELECT MAX(table_no) AS n FROM tickets').get().n ?? 0
-      if (tables < usedTable) throw new HttpError(409, `${usedTable}-р ширээнд сугалаа авсан хүн байгаа тул ширээг цөөлөх боломжгүй.`)
-      for (const member of db.prepare('SELECT m.*, t.number FROM members m LEFT JOIN tickets t ON t.member_id = m.id').all()) {
-        if (keys.has(member.name_key)) continue
-        if (member.number) throw new HttpError(409, `${member.name} сугалаа авсан тул жагсаалтаас хасах боломжгүй.`)
-        db.prepare('DELETE FROM members WHERE id = ?').run(member.id)
-      }
-      const save = db.prepare(
-        'INSERT INTO members (name, name_key, table_no) VALUES (?, ?, ?) ON CONFLICT (name_key) DO UPDATE SET name = excluded.name, table_no = excluded.table_no',
-      )
-      for (const m of list) {
-        const ticket = db.prepare('SELECT t.table_no FROM tickets t JOIN members m ON m.id = t.member_id WHERE m.name_key = ?').get(keyOf(m.name))
-        if (ticket && m.table !== null && ticket.table_no !== m.table) {
-          throw new HttpError(409, `${m.name} ${ticket.table_no}-р ширээнд сугалаа авсан тул ширээг нь солих боломжгүй. Эхлээд дугаарыг нь цуцална уу.`)
-        }
-        save.run(m.name, keyOf(m.name), m.table)
-      }
-      saveSetting('lottery_tables', String(tables))
-      saveSetting('lottery_imposter', texts[0])
-      saveSetting('lottery_greeting', texts[1])
+      saveLottery(req.body ?? {})
+      writeRoster()
     })
     res.json({ ok: true })
   })
@@ -735,28 +788,9 @@ export function createApp({ dbPath = ':memory:', imagesDir, adminPassword, publi
   })
 
   admin.put('/teams', (req, res) => {
-    const teams = Array.isArray(req.body?.teams) ? req.body.teams : []
-    // “Д. Сараа”, “Д.Сараа” хоёрыг нэг хүн гэж үзнэ
-    const squash = (value) => keyOf(value).replace(/\s/g, '')
-    const members = new Map(db.prepare('SELECT id, name FROM members').all().map((m) => [squash(m.name), m]))
-    const assignments = new Map()
-    const unknown = []
-    for (const team of teams) {
-      const name = clean(team?.name)
-      if (!name || name.length > 40) throw new HttpError(400, 'Багийн нэрийг 40 хүртэл тэмдэгтээр бичнэ үү.')
-      for (const person of Array.isArray(team.members) ? team.members : []) {
-        const member = members.get(squash(person))
-        if (!member) unknown.push(clean(person))
-        else if (assignments.has(member.id) && assignments.get(member.id) !== name) {
-          throw new HttpError(400, `${member.name} хоёр багт бичигдсэн байна.`)
-        } else assignments.set(member.id, name)
-      }
-    }
-    if (unknown.length) throw new HttpError(400, `Хүмүүсийн жагсаалтад байхгүй нэр: ${unknown.join(', ')}. “Сугалаа” хэсэгт нэмнэ үү.`)
     transaction(() => {
-      db.prepare('UPDATE members SET team = NULL').run()
-      const update = db.prepare('UPDATE members SET team = ? WHERE id = ?')
-      for (const [id, team] of assignments) update.run(team, id)
+      saveTeams(Array.isArray(req.body?.teams) ? req.body.teams : [])
+      writeRoster()
     })
     res.json({ ok: true })
   })

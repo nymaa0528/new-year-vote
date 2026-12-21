@@ -1,0 +1,262 @@
+{
+  "tables": 5,
+  "imposterText": "Чи энэ ширээний imposter. Үүнийг хэнд ч бүү хэлээрэй!",
+  "greeting": "Шинэ оны мэнд хүргэе! Сайхан амарч, хөгжилдөөрэй.",
+  "members": [
+    {
+      "name": "Ч.Чинбат",
+      "table": 1,
+      "team": null
+    },
+    {
+      "name": "Ч.Доржнамжил",
+      "table": null,
+      "team": null
+    },
+    {
+      "name": "Б.Тэгшбаяр",
+      "table": null,
+      "team": null
+    },
+    {
+      "name": "Ш.Буянжаргал",
+      "table": null,
+      "team": null
+    },
+    {
+      "name": "Д.Батцэнгэл",
+      "table": 3,
+      "team": "BizOps"
+    },
+    {
+      "name": "Э.Энхбаяр",
+      "table": 4,
+      "team": "BizOps"
+    },
+    {
+      "name": "Б.Оюунбат",
+      "table": 5,
+      "team": "BizOps"
+    },
+    {
+      "name": "Б.Лхамдэгд",
+      "table": 1,
+      "team": "BizOps"
+    },
+    {
+      "name": "Д.Ган-Уул",
+      "table": 2,
+      "team": "BizOps"
+    },
+    {
+      "name": "Э.Түвшинтөр",
+      "table": 4,
+      "team": "BizOps"
+    },
+    {
+      "name": "Ц.Ариунболор",
+      "table": null,
+      "team": "BizOps"
+    },
+    {
+      "name": "Э.Дагиймаа",
+      "table": 3,
+      "team": "BizOps"
+    },
+    {
+      "name": "Б.Мөнхтулга",
+      "table": 5,
+      "team": "BizOps"
+    },
+    {
+      "name": "Д.Сүхбат",
+      "table": 2,
+      "team": "BizOps"
+    },
+    {
+      "name": "Ц.Бат-Эрдэнэ",
+      "table": null,
+      "team": "BizOps"
+    },
+    {
+      "name": "У.Наранхүү",
+      "table": 3,
+      "team": null
+    },
+    {
+      "name": "Б.Хонгорзул",
+      "table": 2,
+      "team": "BizOps"
+    },
+    {
+      "name": "С.Суурьбаатар",
+      "table": 5,
+      "team": "ET1"
+    },
+    {
+      "name": "Э.Шүрэнчулуун",
+      "table": 5,
+      "team": "ET2"
+    },
+    {
+      "name": "Ц.Цэнд-Аюуш",
+      "table": 1,
+      "team": "ET3"
+    },
+    {
+      "name": "Г.Мөнхдэлгэр",
+      "table": null,
+      "team": "ET4"
+    },
+    {
+      "name": "Ө.Даваадулам",
+      "table": 4,
+      "team": "ET5"
+    },
+    {
+      "name": "Г.Жамбалсүрэн",
+      "table": 3,
+      "team": "ET6"
+    },
+    {
+      "name": "Г.Энхбаяр",
+      "table": 3,
+      "team": "ET1"
+    },
+    {
+      "name": "Ц.Пүрэвжаргал",
+      "table": null,
+      "team": "ET1"
+    },
+    {
+      "name": "Ч.Отгонбилэг",
+      "table": 1,
+      "team": "ET1"
+    },
+    {
+      "name": "М.Ананд",
+      "table": 2,
+      "team": "ET1"
+    },
+    {
+      "name": "Б.Ариунсанаа",
+      "table": null,
+      "team": "ET1"
+    },
+    {
+      "name": "Т.Цэрэнсодном",
+      "table": 1,
+      "team": "ET2"
+    },
+    {
+      "name": "Ч.Од-Эрдэнэ",
+      "table": 2,
+      "team": "ET2"
+    },
+    {
+      "name": "Ц.Гэрэлтунгалаг",
+      "table": null,
+      "team": "ET2"
+    },
+    {
+      "name": "Э.Эрмүүн-Оргил",
+      "table": 4,
+      "team": "ET2"
+    },
+    {
+      "name": "Б.Нямхүү",
+      "table": 5,
+      "team": "ET2"
+    },
+    {
+      "name": "Б.Анарчулуу",
+      "table": 3,
+      "team": "ET2"
+    },
+    {
+      "name": "Т.Даваадорж",
+      "table": 2,
+      "team": "ET3"
+    },
+    {
+      "name": "Б.Янжинлхам",
+      "table": null,
+      "team": "ET3"
+    },
+    {
+      "name": "Г.Хүслэн",
+      "table": 4,
+      "team": "ET3"
+    },
+    {
+      "name": "Б.Баярбат",
+      "table": 5,
+      "team": "ET3"
+    },
+    {
+      "name": "Б.Зөнсод",
+      "table": 2,
+      "team": "ET3"
+    },
+    {
+      "name": "Г.Эрдэнэтөгс",
+      "table": 5,
+      "team": "ET4"
+    },
+    {
+      "name": "Э.Дөлгөөн",
+      "table": null,
+      "team": "ET4"
+    },
+    {
+      "name": "Э.Дашзэвэг",
+      "table": null,
+      "team": "ET4"
+    },
+    {
+      "name": "Г.Болорбат",
+      "table": 4,
+      "team": "ET4"
+    },
+    {
+      "name": "Б.Дөлгөөн",
+      "table": 2,
+      "team": "ET5"
+    },
+    {
+      "name": "Г.Жавхлан",
+      "table": 3,
+      "team": "ET5"
+    },
+    {
+      "name": "Б.Нарантунгалаг",
+      "table": 1,
+      "team": "ET6"
+    },
+    {
+      "name": "М.Баярмаа",
+      "table": 4,
+      "team": "ET6"
+    },
+    {
+      "name": "Ц.Жавхлан",
+      "table": 5,
+      "team": "ET6"
+    },
+    {
+      "name": "Д.Чинзориг",
+      "table": null,
+      "team": "ET6"
+    },
+    {
+      "name": "Э.Энхжил",
+      "table": null,
+      "team": null
+    },
+    {
+      "name": "Н.Төгөлдөр",
+      "table": 1,
+      "team": null
+    }
+  ]
+}

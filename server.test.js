@@ -1,6 +1,6 @@
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -396,4 +396,57 @@ test('сугалаа авсан утсаар санал өгөхөд нэрээ 
   const late = device()
   await late('POST', '/lottery', { memberId: id('Мөнх'), table: 2 })
   assert.equal((await late('GET', '/me')).body.name, null)
+})
+
+test('гишүүд, баг, сугалааны тохиргоо JSON файлд хадгалагдаж, эхлэхэд автоматаар орно', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'new-year-vote-'))
+  const rosterPath = join(dir, 'members.json')
+  const run = async (dbPath, fn) => {
+    const { app } = createApp({ adminPassword: 'nuuts-ug', imagesDir: dir, rosterPath, dbPath })
+    const own = app.listen(0)
+    await new Promise((resolve) => own.once('listening', resolve))
+    const main = base
+    base = `http://localhost:${own.address().port}/api`
+    try {
+      await fn(await adminDevice())
+    } finally {
+      base = main
+      own.closeAllConnections()
+      own.close()
+    }
+  }
+  const lottery = async (admin) => (await admin('GET', '/admin/state')).body.lottery
+  const read = () => JSON.parse(readFileSync(rosterPath, 'utf8'))
+  const expected = {
+    tables: 3, imposterText: 'Нууц', greeting: 'Мэнд',
+    members: [{ name: 'Ану', table: 2, team: 'ET1' }, { name: 'Болд', table: null, team: null }],
+  }
+  try {
+    await run(':memory:', async (admin) => {
+      const members = expected.members.map(({ name, table }) => ({ name, table }))
+      assert.equal((await admin('PUT', '/admin/lottery', { ...expected, members })).status, 200)
+      assert.equal((await admin('PUT', '/admin/teams', { teams: [{ name: 'ET1', members: ['Ану'] }] })).status, 200)
+      assert.deepEqual(read(), expected)
+    })
+    // Хоосон өгөгдлийн сантай шинэ сервер файлаас бүгдийг оруулна
+    const dbPath = join(dir, 'vote.db')
+    await run(dbPath, async (admin) => {
+      const state = await lottery(admin)
+      assert.deepEqual([state.tables, state.imposterText, state.greeting], [3, 'Нууц', 'Мэнд'])
+      assert.deepEqual(state.members.map((m) => [m.name, m.assignedTable, m.team]), [['Ану', 2, 'ET1'], ['Болд', null, null]])
+    })
+    // Гараар зассан файл дахин эхлэхэд орно
+    writeFileSync(rosterPath, JSON.stringify({ ...expected, members: [{ name: 'Болд', table: 1, team: 'ET2' }] }))
+    await run(dbPath, async (admin) => {
+      assert.deepEqual((await lottery(admin)).members.map((m) => [m.name, m.assignedTable, m.team]), [['Болд', 1, 'ET2']])
+    })
+    // Алдаатай файл өмнөх өгөгдлийг эвдэхгүй
+    for (const bad of ['{ эвдэрсэн', JSON.stringify({ ...expected, members: [{ name: 'Ану', team: 'А'.repeat(41) }] })]) {
+      writeFileSync(rosterPath, bad)
+      await run(dbPath, async (admin) => assert.deepEqual((await lottery(admin)).members.map((m) => m.name), ['Болд']))
+      assert.equal(readFileSync(rosterPath, 'utf8'), bad)
+    }
+  } finally {
+    rmSync(dir, { recursive: true })
+  }
 })
