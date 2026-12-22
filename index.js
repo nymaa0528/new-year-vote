@@ -1,4 +1,5 @@
 import { mkdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { createApp, lanAddress } from './server.js'
 
 const port = Number(process.env.PORT) || 3000
@@ -8,6 +9,7 @@ mkdirSync(dataDir, { recursive: true })
 const { app, password } = createApp({
   dbPath: new URL('vote.db', dataDir).pathname,
   imagesDir: new URL('images', dataDir).pathname,
+  videosDir: fileURLToPath(new URL('videos', import.meta.url)),
   rosterPath: new URL('members.json', import.meta.url).pathname,
   adminPassword: process.env.ADMIN_PASSWORD,
   publicUrl: process.env.PUBLIC_URL,

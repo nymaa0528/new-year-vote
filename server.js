@@ -1,7 +1,9 @@
 import { randomBytes, randomInt, timingSafeEqual, createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { open } from 'node:fs/promises'
 import { networkInterfaces } from 'node:os'
-import { join } from 'node:path'
+import { join, parse } from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { DatabaseSync } from 'node:sqlite'
 import express from 'express'
@@ -56,7 +58,19 @@ function audioExtension(data) {
   return null
 }
 
-const SCREEN_MODES = ['images', 'vote', 'final', 'draw']
+async function videoExtension(path) {
+  const file = await open(path)
+  try {
+    const { buffer } = await file.read(Buffer.alloc(12), 0, 12, 0)
+    if (buffer.subarray(4, 8).toString('latin1') === 'ftyp') return 'mp4'
+    if (buffer.subarray(0, 4).toString('hex') === '1a45dfa3') return 'webm'
+    return null
+  } finally {
+    await file.close()
+  }
+}
+
+const SCREEN_MODES = ['images', 'vote', 'final', 'draw', 'dub']
 const SPIN_MS = 13000 // тайзны хүрд эргэх хугацаа (public/screen.html-тэй ижил)
 const IMAGE_FILE = /^[0-9a-f]{24}\.(jpg|png|gif|webp)$/
 
@@ -75,7 +89,7 @@ function parseQuestion(body) {
   return { title, text, options }
 }
 
-export function createApp({ dbPath = ':memory:', imagesDir, rosterPath, adminPassword, publicUrl, port = 3000 }) {
+export function createApp({ dbPath = ':memory:', imagesDir, videosDir, rosterPath, adminPassword, publicUrl, port = 3000 }) {
   mkdirSync(imagesDir, { recursive: true })
   const db = new DatabaseSync(dbPath)
   db.exec(`
@@ -108,6 +122,12 @@ export function createApp({ dbPath = ':memory:', imagesDir, rosterPath, adminPas
     -- Санал хураалтаас өмнө тайзны дэлгэцэд гүйх зургууд
     CREATE TABLE IF NOT EXISTS images (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      file TEXT NOT NULL
+    );
+    -- Тайзан дээр хүмүүс микрофоноор дуу оруулах бичлэгүүд
+    CREATE TABLE IF NOT EXISTS videos (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
       file TEXT NOT NULL
     );
     -- Сугалаа: зохион байгуулагчийн оруулсан хүмүүс
@@ -360,6 +380,33 @@ export function createApp({ dbPath = ':memory:', imagesDir, rosterPath, adminPas
     }
   }
 
+  /** Хавтсан дахь бичлэгүүдээс ижил нэртэй нь ороогүйг нэмнэ */
+  function loadVideos() {
+    if (!videosDir || !existsSync(videosDir)) return
+    const known = new Set(db.prepare('SELECT name FROM videos').all().map((v) => keyOf(v.name)))
+    for (const source of readdirSync(videosDir).sort()) {
+      const { name: fileName, ext } = parse(source)
+      const name = clean(fileName)
+      if (!['.mp4', '.webm'].includes(ext.toLowerCase()) || known.has(keyOf(name))) continue
+      const file = `${randomBytes(12).toString('hex')}${ext.toLowerCase()}`
+      copyFileSync(join(videosDir, source), join(imagesDir, file))
+      db.prepare('INSERT INTO videos (name, file) VALUES (?, ?)').run(name, file)
+    }
+  }
+  loadVideos()
+
+  const dubState = () => {
+    const videos = db.prepare('SELECT id, name, file FROM videos ORDER BY id').all()
+    const selected = videos.find((v) => v.id === Number(setting('dub_video', '0'))) ?? videos[0]
+    return {
+      videos: videos.map((v) => ({ id: v.id, name: v.name, url: `/images/${v.file}` })),
+      videoId: selected?.id ?? null,
+      playing: setting('dub_playing', '') === '1',
+      muted: setting('dub_muted', '1') === '1',
+      run: Number(setting('dub_run', '0')), // өсөх бүрд тайзны дэлгэц бичлэгийг эхнээс нь тоглуулна
+    }
+  }
+
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', true) // ngrok-ийн ард https хаягийг зөв гаргана
@@ -560,6 +607,7 @@ export function createApp({ dbPath = ':memory:', imagesDir, rosterPath, adminPas
         questionId: selected('screen_question'),
       },
       draw: drawState(),
+      dub: dubState(),
       final: { questionId: selected('final_question'), revealed: setting('final_revealed', '') === '1', playing: setting('final_playing', '') === '1' },
       music: music && `/images/${music}`,
       sound: {
@@ -610,6 +658,7 @@ export function createApp({ dbPath = ':memory:', imagesDir, rosterPath, adminPas
           saveSetting('final_playing', playing ? '1' : '')
         }
       }
+      if (before !== after) saveSetting('dub_playing', '')
       saveSetting('screen_mode', after)
     })
     res.json({ ok: true })
@@ -663,6 +712,53 @@ export function createApp({ dbPath = ':memory:', imagesDir, rosterPath, adminPas
     const previous = setting('music', '')
     saveSetting('music', '')
     removeFile(previous)
+    res.json({ ok: true })
+  })
+
+  // Бичлэг том байдаг тул санах ойд хураахгүй, шууд диск рүү урсгана
+  admin.post('/videos', async (req, res) => {
+    const name = clean(req.query.name).slice(0, 100) || 'Бичлэг'
+    const id = randomBytes(12).toString('hex')
+    const upload = join(imagesDir, `${id}.upload`)
+    try {
+      await pipeline(req, createWriteStream(upload))
+      const extension = await videoExtension(upload)
+      if (!extension) throw new HttpError(400, 'MP4 эсвэл WEBM бичлэг оруулна уу.')
+      const file = `${id}.${extension}`
+      renameSync(upload, join(imagesDir, file))
+      const { lastInsertRowid } = db.prepare('INSERT INTO videos (name, file) VALUES (?, ?)').run(name, file)
+      res.status(201).json({ id: Number(lastInsertRowid) })
+    } finally {
+      rmSync(upload, { force: true })
+    }
+  })
+
+  admin.delete('/videos/:id', (req, res) => {
+    const video = db.prepare('SELECT * FROM videos WHERE id = ?').get(Number(req.params.id) || 0)
+    if (!video) throw new HttpError(404, 'Бичлэг олдсонгүй.')
+    if (dubState().videoId === video.id) saveSetting('dub_playing', '')
+    db.prepare('DELETE FROM videos WHERE id = ?').run(video.id)
+    removeFile(video.file)
+    res.json({ ok: true })
+  })
+
+  admin.patch('/dub', (req, res) => {
+    const { videoId, playing, muted, restart } = req.body ?? {}
+    const { videos, run } = dubState()
+    if (!videos.length && (playing || restart)) throw new HttpError(409, 'Эхлээд бичлэг оруулна уу.')
+    if (videoId !== undefined && !videos.some((v) => v.id === videoId)) throw new HttpError(404, 'Бичлэг олдсонгүй.')
+    transaction(() => {
+      if (muted !== undefined) saveSetting('dub_muted', muted ? '1' : '')
+      if (videoId !== undefined) {
+        saveSetting('dub_video', String(videoId))
+        saveSetting('dub_playing', '')
+      }
+      if (playing !== undefined) saveSetting('dub_playing', playing ? '1' : '')
+      if (restart) {
+        saveSetting('dub_run', String(run + 1))
+        saveSetting('dub_playing', '1')
+      }
+    })
     res.json({ ok: true })
   })
 

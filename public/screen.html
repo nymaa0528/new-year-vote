@@ -83,6 +83,10 @@
   </div>
   <div class="draw-side" id="draw-side"></div>
 </section>
+<section class="dub">
+  <video id="dub-video" preload="auto" playsinline></video>
+  <h1 id="dub-empty">Дуб удахгүй эхэлнэ</h1>
+</section>
 <button class="fullscreen" id="fullscreen">Бүтэн дэлгэц болгох</button>
 <script type="module">
 import { api, h } from '/common.js'
@@ -460,6 +464,47 @@ function renderDraw({ draw }) {
   }
 }
 
+// ---------- Дуб: бичлэгийг эх дуугүй тоглуулж, хүмүүс микрофоноор дуу оруулна ----------
+const dubVideo = $('dub-video')
+let dubUrl = ''
+let dubRun = null
+let isDubPlaying = false
+
+function renderDub({ screen, dub, sound: { volume } }) {
+  const url = dub.videos.find((v) => v.id === dub.videoId)?.url ?? ''
+  dubVideo.hidden = !url
+  $('dub-empty').hidden = Boolean(url)
+  if (url !== dubUrl) {
+    dubUrl = url
+    isDubPlaying = false
+    if (url) dubVideo.src = url
+    else {
+      dubVideo.removeAttribute('src')
+      dubVideo.load()
+    }
+  }
+  dubVideo.muted = isPreview || dub.muted
+  dubVideo.volume = volume / 100
+  if (dub.run !== dubRun) {
+    if (dubRun !== null) dubVideo.currentTime = 0
+    dubRun = dub.run
+    isDubPlaying = false
+  }
+  const shouldPlay = Boolean(url) && screen.mode === 'dub' && dub.playing
+  if (shouldPlay === isDubPlaying) return
+  isDubPlaying = shouldPlay
+  if (!shouldPlay) return dubVideo.pause()
+  dubVideo.play().catch((error) => {
+    if (error.name !== 'AbortError') reportDubStopped()
+  })
+}
+
+/** Дууссан, эсвэл хөтөч тоглуулаагүй бол удирдлагын товч “Тоглуулах” руу буцна */
+function reportDubStopped() {
+  if (!isPreview) api('PATCH', '/admin/dub', { playing: false }).catch(() => {})
+}
+dubVideo.onended = reportDubStopped
+
 let soundTests = null
 function renderSound({ volume, tests }) {
   sound.setVolume(volume)
@@ -478,6 +523,7 @@ async function refresh() {
     if (sound) renderSound(state.sound)
     renderFinal(state)
     renderDraw(state)
+    renderDub(state)
     document.body.dataset.mode = state.screen.mode
   } catch (e) {
     if (e.status === 401) location.href = '/admin'

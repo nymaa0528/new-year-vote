@@ -25,7 +25,7 @@
   <nav class="tabs" id="tabs">
     <a href="#control">Удирдах</a>
     <a href="#questions">Асуулт</a>
-    <a href="#media">Зураг, ая</a>
+    <a href="#media">Медиа</a>
     <a href="#guests">Зочид</a>
     <a href="#lottery">Сугалаа</a>
   </nav>
@@ -38,6 +38,7 @@
         <button type="button" data-mode="vote">Санал хураалт</button>
         <button type="button" data-mode="final">Эцсийн дүн</button>
         <button type="button" data-mode="draw">Азтан</button>
+        <button type="button" data-mode="dub">Дуб</button>
       </div>
       <p id="mode-note"></p>
       <div class="current" id="current">
@@ -51,6 +52,7 @@
         </div>
       </div>
       <label class="check" id="draw-option"><input type="checkbox" id="remove-winners"> Тодорсон хүнийг хүрдээс хасах</label>
+      <label class="check" id="dub-option"><input type="checkbox" id="dub-muted"> Бичлэгийн эх дууг хаах</label>
       <div class="volume">
         <label>Дуу <input type="range" id="volume" min="0" max="100" step="5"> <output id="volume-value"></output></label>
         <div class="row">
@@ -103,6 +105,16 @@
         <span class="muted" id="upload-status" role="status"></span>
       </div>
       <input type="file" id="files" accept="image/jpeg,image/png,image/webp,image/gif" multiple hidden>
+    </section>
+    <section class="panel stack">
+      <h2>Дубын бичлэг</h2>
+      <p class="muted">“Дуб” горимд тайзны дэлгэц дээр тоглоно. MP4 эсвэл WEBM.</p>
+      <ul id="videos"></ul>
+      <div class="row">
+        <button type="button" class="primary" id="video-upload">Бичлэг нэмэх</button>
+        <span class="muted" id="video-status" role="status"></span>
+      </div>
+      <input type="file" id="video-files" accept="video/mp4,video/webm,video/quicktime" multiple hidden>
     </section>
     <section class="panel stack">
       <h2>Эцсийн дүнгийн ая</h2>
@@ -260,7 +272,9 @@ function renderControl(state) {
   $('steps').hidden = false
   $('play-music').hidden = true
   $('draw-option').hidden = true
+  $('dub-option').hidden = true
   if (screen.mode === 'draw') return renderDrawControl(state.draw)
+  if (screen.mode === 'dub') return renderDubControl(state.dub)
 
   let note = ''
   let isWarning = false
@@ -341,14 +355,52 @@ function renderDrawControl({ pool, current, spinMs, removeWinners, winners }) {
   if (isSpinning) setTimeout(refresh, spinMs - current.ageMs + 100)
 }
 
+$('dub-muted').onchange = () => act('PATCH', '/admin/dub', { muted: $('dub-muted').checked })
+
+function renderDubControl({ videos, videoId, playing, muted }) {
+  const index = videos.findIndex((v) => v.id === videoId)
+  const video = videos[index]
+  $('dub-option').hidden = false
+  $('dub-muted').checked = muted
+  $('current').hidden = !video
+  $('mode-note').className = video ? 'muted' : 'error'
+  if (!video) {
+    $('mode-note').textContent = 'Бичлэг алга. “Медиа” хэсэгт нэмнэ үү.'
+    return
+  }
+  $('mode-note').textContent = !playing ? 'Бичлэг зогссон.' : muted ? 'Бичлэг эх дуугүй тоглож байна.' : 'Бичлэг эх дуутайгаа тоглож байна.'
+  $('current-position').textContent = `Бичлэг ${index + 1}/${videos.length}`
+  $('current-text').textContent = video.name
+
+  const restart = $('play-music')
+  restart.hidden = false
+  restart.disabled = false
+  restart.textContent = 'Эхнээс нь тоглуулах'
+  restart.onclick = () => stageAct(restart, '/admin/dub', { restart: true })
+
+  const main = $('main-action')
+  main.disabled = false
+  main.textContent = playing ? 'Түр зогсоох' : 'Тоглуулах'
+  main.onclick = () => stageAct(main, '/admin/dub', { playing: !playing })
+
+  $('steps').hidden = videos.length < 2
+  for (const [id, label, target] of [
+    ['prev-question', 'Өмнөх бичлэг', videos[index - 1]],
+    ['next-question', 'Дараагийн бичлэг', videos[index + 1]],
+  ]) {
+    $(id).textContent = label
+    $(id).disabled = !target
+    $(id).onclick = () => stageAct($(id), '/admin/dub', { videoId: target.id })
+  }
+}
+
 const SOUND_STATUS = {
   ready: 'Тайзны дуу бэлэн.',
   locked: 'Дуу гарахгүй байна. Тайзны дэлгэц дээр хаа нэгтээ нэг дарна уу.',
   closed: 'Тайзны дэлгэц нээгдээгүй байна.',
 }
 let isSliding = false // чирж байх үед шинэчлэлт гулсуурыг буцаахгүй
-let screenMode = ''
-function renderSound({ volume, stage }) {
+function renderSound({ screen, dub, sound: { volume, stage } }) {
   if (!isSliding) {
     $('volume').value = volume
     $('volume-value').textContent = volume ? `${volume}%` : 'Хаасан'
@@ -356,8 +408,9 @@ function renderSound({ volume, stage }) {
   $('sound-test').disabled = stage !== 'ready' || !volume
   $('sound-status').textContent = SOUND_STATUS[stage]
   $('sound-status').className = stage === 'ready' ? 'muted' : 'error'
-  // Дуу хэрэгтэй үед (эцсийн дүн, азтан) дуу гарахгүй бол дээд талд тод анхааруулна
-  const needsSound = ['final', 'draw'].includes(screenMode) && volume > 0
+  // Дуу хэрэгтэй үед (эцсийн дүн, азтан, эх дуутай бичлэг) дуу гарахгүй бол дээд талд тод анхааруулна
+  const isAudible = ['final', 'draw'].includes(screen.mode) || (screen.mode === 'dub' && !dub.muted)
+  const needsSound = isAudible && volume > 0
   $('stage-alert').hidden = !needsSound || stage === 'ready'
   $('stage-alert').textContent = stage === 'closed'
     ? 'Тайзны дэлгэц нээгдээгүй тул дуу гарахгүй. “Тайзны дэлгэцийг нээх” дарж тусдаа цонхонд нээнэ үү.'
@@ -381,8 +434,7 @@ for (const b of document.querySelectorAll('[data-mode]')) {
 function render(state) {
   const { url, qr, questions, voters, images, music } = state
   renderControl(state)
-  screenMode = state.screen.mode
-  renderSound(state.sound)
+  renderSound(state)
 
   $('qr').src = $('qr-download').href = qr
   $('url').textContent = $('url').href = url
@@ -391,6 +443,13 @@ function render(state) {
     h('li', {}, h('img', { src: image.url, alt: '' }),
       button('Хасах', () => {
         if (confirm('Энэ зургийг устгах уу?')) act('DELETE', `/admin/images/${image.id}`)
+      }, 'plain danger'))))
+
+  $('videos').replaceChildren(...state.dub.videos.map((video) =>
+    h('li', { className: 'voter' },
+      h('a', { href: video.url, target: '_blank' }, video.name),
+      button('Хасах', () => {
+        if (confirm(`“${video.name}” бичлэгийг устгах уу?`)) act('DELETE', `/admin/videos/${video.id}`)
       }, 'plain danger'))))
 
   $('music-note').textContent = music
@@ -594,6 +653,42 @@ $('files').onchange = async () => {
   }
   $('upload-status').textContent = ''
   $('upload').disabled = false
+  if (failed.length) showError(failed.join(' '))
+  refresh()
+}
+
+/** Үдэшлэг дээр хар дэлгэц гарахаас сэргийлж, оруулахаас өмнө хөтөч тоглуулж чадахыг шалгана */
+function canPlayVideo(file) {
+  return new Promise((resolve) => {
+    const video = h('video', { preload: 'auto', muted: true })
+    const finish = (isPlayable) => {
+      URL.revokeObjectURL(video.src)
+      resolve(isPlayable)
+    }
+    video.onloadeddata = () => finish(video.videoWidth > 0)
+    video.onerror = () => finish(false)
+    video.src = URL.createObjectURL(file)
+  })
+}
+
+$('video-upload').onclick = () => $('video-files').click()
+$('video-files').onchange = async () => {
+  const files = [...$('video-files').files]
+  $('video-files').value = ''
+  $('video-upload').disabled = true
+  const failed = []
+  for (const [i, file] of files.entries()) {
+    $('video-status').textContent = `${i + 1}/${files.length} бичлэгийг оруулж байна`
+    try {
+      if (!(await canPlayVideo(file))) throw new Error('хөтөч тоглуулж чадахгүй байна. H.264 MP4 болгож хөрвүүлнэ үү.')
+      const name = file.name.replace(/\.[^.]+$/, '')
+      await api('POST', `/admin/videos?name=${encodeURIComponent(name)}`, file)
+    } catch (e) {
+      failed.push(`${file.name}: ${e.message}`)
+    }
+  }
+  $('video-status').textContent = ''
+  $('video-upload').disabled = false
   if (failed.length) showError(failed.join(' '))
   refresh()
 }

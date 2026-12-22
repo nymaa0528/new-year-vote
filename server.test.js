@@ -450,3 +450,51 @@ test('гишүүд, баг, сугалааны тохиргоо JSON файлд 
     rmSync(dir, { recursive: true })
   }
 })
+
+test('дубын бичлэг оруулж, тоглуулж, устгана', async () => {
+  const admin = await adminDevice()
+  const dub = async () => (await admin('GET', '/admin/state')).body.dub
+  const mp4 = Buffer.concat([Buffer.from([0, 0, 0, 24]), Buffer.from('ftypisom'), Buffer.alloc(26 * 1024 * 1024)])
+  const filesBefore = readdirSync(imagesDir).length
+
+  assert.equal((await device()('PATCH', '/admin/dub', { playing: true })).status, 401)
+  assert.equal((await admin('PATCH', '/admin/dub', { restart: true })).status, 409)
+  assert.equal((await admin('POST', '/admin/videos', png)).status, 400)
+  assert.equal(readdirSync(imagesDir).length, filesBefore)
+
+  const first = (await admin('POST', `/admin/videos?name=${encodeURIComponent('Кино 1')}`, mp4)).body.id
+  const second = (await admin('POST', '/admin/videos?name=2', mp4)).body.id
+  const initial = await dub()
+  assert.deepEqual([initial.videoId, initial.videos[0].name, initial.playing, initial.muted], [first, 'Кино 1', false, true])
+
+  await admin('PATCH', '/admin/screen', { mode: 'dub' })
+  await admin('PATCH', '/admin/dub', { restart: true, muted: false })
+  const playing = await dub()
+  assert.deepEqual([playing.playing, playing.muted, playing.run], [true, false, initial.run + 1])
+
+  // Өөр бичлэг сонгох, өөр горим руу шилжихэд зогсоно
+  await admin('PATCH', '/admin/dub', { videoId: second })
+  assert.deepEqual([(await dub()).videoId, (await dub()).playing], [second, false])
+  await admin('PATCH', '/admin/dub', { playing: true })
+  await admin('PATCH', '/admin/screen', { mode: 'images' })
+  assert.equal((await dub()).playing, false)
+
+  assert.equal((await admin('PATCH', '/admin/dub', { videoId: 9999 })).status, 404)
+  for (const id of [first, second]) assert.equal((await admin('DELETE', `/admin/videos/${id}`)).status, 200)
+  assert.equal((await dub()).videoId, null)
+  assert.equal(readdirSync(imagesDir).length, filesBefore)
+})
+
+test('videos хавтсан дахь бичлэг эхлэхэд нэг л удаа орно', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'new-year-vote-'))
+  const videosDir = mkdtempSync(join(tmpdir(), 'new-year-vote-'))
+  writeFileSync(join(videosDir, 'Кино.mp4'), 'mp4')
+  writeFileSync(join(videosDir, 'notes.txt'), 'бичлэг биш')
+  const dbPath = join(dir, 'vote.db')
+  for (let start = 0; start < 2; start++) createApp({ dbPath, imagesDir: dir, videosDir })
+  const rows = new DatabaseSync(dbPath).prepare('SELECT name, file FROM videos').all()
+  assert.deepEqual(rows.map((v) => v.name), ['Кино'])
+  assert.equal(readFileSync(join(dir, rows[0].file), 'utf8'), 'mp4')
+  rmSync(dir, { recursive: true })
+  rmSync(videosDir, { recursive: true })
+})
