@@ -44,6 +44,14 @@ export function AwardCeremony({ state, sound }: { state: AdminState | null; soun
     return () => sound?.stop()
   }, [sound, isMusicOn])
 
+  // “Ая явуулах” дарсан бол тэр ая давамгайлна
+  const isTitleMusicOn = Boolean(question && !isStarted && !isRevealed && !isMusicOn)
+  useEffect(() => {
+    if (!isTitleMusicOn) return
+    sound?.startAwardTitle()
+    return () => sound?.stopAwardTitle()
+  }, [sound, isTitleMusicOn])
+
   // Шагналын нэр → (“Эхлэх”) нэр дэвшигчид → (“Ялагчийг гаргах”) ялагч
   const stage = isRevealed ? 'revealed' : isStarted ? 'started' : 'title'
   const key = question ? `${question.id}:${stage}` : ''

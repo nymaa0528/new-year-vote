@@ -1,10 +1,12 @@
 import applauseUrl from '../assets/sounds/applause.mp3'
+import awardTitleUrl from '../assets/sounds/award-title.mp3'
 import drumrollUrl from '../assets/sounds/drumroll.wav'
 import tickUrl from '../assets/sounds/tick.wav'
 import winnerUrl from '../assets/sounds/winner.mp3'
 
 const REVEAL_APPLAUSE_S = 10
 const TEST_S = 5
+const AWARD_TITLE_LEVEL = 0.7
 
 type Voice = { source: AudioBufferSourceNode; gain: GainNode }
 
@@ -24,6 +26,7 @@ function createSound() {
   const drums = load(drumrollUrl)
   const winnerMusic = load(winnerUrl)
   const claps = load(applauseUrl)
+  const awardTitleMusic = load(awardTitleUrl)
   let tickBuffer: AudioBuffer | null = null
   load(tickUrl).then((buffer) => (tickBuffer = buffer))
 
@@ -33,6 +36,8 @@ function createSound() {
   let theme: Promise<AudioBuffer | null> = Promise.resolve(null)
   let themeVoice: Voice | null = null
   let themeTurn = 0
+  let awardTitleVoice: Voice | null = null
+  let awardTitleTurn = 0
   let suspenseVoice: Voice | null = null
   let suspenseTurn = 0
   let effectsTurn = 0
@@ -123,6 +128,21 @@ function createSound() {
       themeTurn++
       if (themeVoice) fadeOut(themeVoice, 1)
       themeVoice = null
+    },
+    /** Номинацийн нэр дэлгэц дээр байхад сүрлэг ая давтагдана */
+    async startAwardTitle() {
+      const mine = ++awardTitleTurn
+      const buffer = await awardTitleMusic
+      if (!buffer || mine !== awardTitleTurn) return
+      awardTitleVoice = play(buffer, 0)
+      awardTitleVoice.source.loop = true
+      awardTitleVoice.gain.gain.setValueAtTime(0, ctx.currentTime)
+      awardTitleVoice.gain.gain.linearRampToValueAtTime(AWARD_TITLE_LEVEL, ctx.currentTime + 0.3)
+    },
+    stopAwardTitle() {
+      awardTitleTurn++
+      if (awardTitleVoice) fadeOut(awardTitleVoice, 1.5)
+      awardTitleVoice = null
     },
     /** Нэр дэвшигч бүрийг танилцуулахад */
     applause: () => void playEffect(claps, 0.7, { seconds: 3.5, spread: 6, fadeIn: 0.3 }),
