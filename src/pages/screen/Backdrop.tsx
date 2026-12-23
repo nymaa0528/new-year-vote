@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { Backdrop } from '../../lib/types'
 
 /** “Зураг” хэсгийн сонголтууд: зургууд автоматаар гүйх, эсвэл тайзны арын гэрлийн бичлэг */
@@ -7,12 +8,19 @@ export const BACKDROPS: { id: Backdrop; label: string; video?: string }[] = [
   { id: 'party', label: 'Party', video: '0cemieJHgxM' },
 ]
 
-/** YouTube бичлэгийг дуугүй, удирдлагагүй, тасралтгүй давтаж бүтэн дэлгэцээр тоглуулна */
+/**
+ * Бичлэгийг дуугүй, удирдлагагүй, тасралтгүй давтаж бүтэн дэлгэцээр тоглуулна.
+ * Серверт татаж тавьсан файл (backdrops/<id>.mp4) байвал түүнийг, байхгүй бол YouTube-ээс тоглуулна.
+ */
 export function BackdropVideo({ backdrop, isPreview }: { backdrop: Backdrop; isPreview: boolean }) {
+  const [missing, setMissing] = useState<Backdrop | null>(null)
   const video = BACKDROPS.find((b) => b.id === backdrop)?.video
   if (!video) return null
   // Удирдлагын жижиг харагдацад бичлэг ачаалахгүй, зургийг нь харуулна
   if (isPreview) return <img className="backdrop" src={`https://i.ytimg.com/vi/${video}/hqdefault.jpg`} alt="" />
+  if (missing !== backdrop) {
+    return <video key={backdrop} className="backdrop" src={`/backdrops/${backdrop}.mp4`} autoPlay muted loop playsInline onError={() => setMissing(backdrop)} />
+  }
   const params = new URLSearchParams({
     autoplay: '1', mute: '1', loop: '1', playlist: video, controls: '0', rel: '0', playsinline: '1', disablekb: '1', iv_load_policy: '3',
   })

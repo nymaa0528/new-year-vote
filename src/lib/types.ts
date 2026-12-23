@@ -50,7 +50,7 @@ export type AdminState = {
   questions: Question[]
   voters: { id: number; name: string; answered: number }[]
   images: { id: number; url: string }[]
-  screen: { mode: ScreenMode; questionId: number | null; backdrop: Backdrop }
+  screen: { mode: ScreenMode; questionId: number | null; backdrop: Backdrop; quizStep: number }
   draw: Draw
   dub: Dub
   final: { questionId: number | null; started: boolean; revealed: boolean; playing: boolean }

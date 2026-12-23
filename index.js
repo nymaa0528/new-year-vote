@@ -12,6 +12,9 @@ mkdirSync(join(root, 'data'), { recursive: true })
 // Алсын өгөгдлийн санд members.json-ийг зөвхөн `npm run seed` оруулна, эс бөгөөс /admin дээрх засварыг дарна
 const { app, password } = await createApp({ ...stores, ...(stores.dbUrl ? {} : seedFiles), ...access, port })
 
+// Тайзны арын бичлэгүүд (Artist, Party): том тул build-д хуулахгүй, эндээс шууд тоглуулна
+app.use('/backdrops', express.static(join(root, 'backdrops')))
+
 if (process.argv.includes('--dev')) {
   const { createServer } = await import('vite')
   const vite = await createServer({ root, server: { middlewareMode: true } })

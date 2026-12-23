@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { AdminState, ScreenMode } from '../../lib/types'
 import { BACKDROPS } from '../screen/Backdrop'
+import { QUIZ_STEPS } from '../screen/QuizNight'
 import { TITLE_SCREENS } from '../screen/TitleScreen'
 import { ConfirmButton, StageButton, TextButton, useAdmin } from './actions'
 
@@ -25,7 +26,8 @@ export function ControlTab() {
         {mode === 'images' ? <ImagesControl />
           : mode === 'draw' ? <DrawControl />
           : mode === 'dub' ? <DubControl />
-          : mode === 'game1' || mode === 'game3' || mode === 'hero' ? <ModeNote>Тайзан дээр “{TITLE_SCREENS[mode]}” гэж томоор харагдаж байна.</ModeNote>
+          : mode === 'game1' ? <QuizControl />
+          : mode === 'game3' || mode === 'hero' ? <ModeNote>Тайзан дээр “{TITLE_SCREENS[mode]}” гэж томоор харагдаж байна.</ModeNote>
           : <QuestionControl />}
         <SoundControl />
       </div>
@@ -53,6 +55,25 @@ function ImagesControl() {
           <button key={id} type="button" aria-pressed={id === screen.backdrop} onClick={() => act('PATCH', '/admin/screen', { backdrop: id })}>{label}</button>
         ))}
       </div>
+    </>
+  )
+}
+
+/** Game 1: Quiz-ийн танилцуулга, үе бүрийн дүрмийг дарааллаар нь тайзан дээр гаргана */
+function QuizControl() {
+  const { state: { screen }, act } = useAdmin()
+  const step = Math.min(screen.quizStep, QUIZ_STEPS.length - 1)
+  const show = (quizStep: number) => act('PATCH', '/admin/screen', { quizStep })
+  return (
+    <>
+      <ModeNote>Тайзан дээр: {QUIZ_STEPS[step]}</ModeNote>
+      <div className="modes quiz-steps">
+        {QUIZ_STEPS.map((label, i) => (
+          <button key={label} type="button" aria-pressed={i === step} onClick={() => show(i)}>{label}</button>
+        ))}
+      </div>
+      <Steps previous={step > 0 ? { id: step - 1 } : undefined} next={step < QUIZ_STEPS.length - 1 ? { id: step + 1 } : undefined}
+        labels={['Өмнөх', 'Дараах']} onMove={show} />
     </>
   )
 }

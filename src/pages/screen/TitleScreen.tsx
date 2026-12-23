@@ -2,7 +2,6 @@ import type { ScreenMode } from '../../lib/types'
 
 /** Тусгай удирдлагагүй хэсгүүд: тайзан дээр зөвхөн гарчиг томоор харагдана */
 export const TITLE_SCREENS: Partial<Record<ScreenMode, string>> = {
-  game1: 'Game 1',
   game3: 'Game 3',
   hero: 'Багийн нууц баатар хэн байсан бэ?',
 }

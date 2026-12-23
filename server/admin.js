@@ -118,6 +118,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
         mode: screenMode(setting),
         questionId: selected('screen_question'),
         backdrop: BACKDROPS.includes(setting('screen_backdrop')) ? setting('screen_backdrop') : 'slides',
+        quizStep: Number(setting('quiz_step', '0')),
       },
       draw: drawState(members, draws, setting),
       dub: dubState(videos, setting),
@@ -137,9 +138,11 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
   })
 
   router.patch('/screen', async (req, res) => {
-    const { mode, questionId, started, revealed, playing, backdrop } = req.body ?? {}
+    const { mode, questionId, started, revealed, playing, backdrop, quizStep } = req.body ?? {}
     if (mode !== undefined && !SCREEN_MODES.includes(mode)) throw new HttpError(400, 'Дэлгэцийн горим буруу байна.')
     if (backdrop !== undefined && !BACKDROPS.includes(backdrop)) throw new HttpError(400, 'Дэлгэцийн төрөл буруу байна.')
+    // Quiz-ийн хуудасны тоо тайзны кодонд байдаг тул энд зөвхөн хязгаарыг шалгана
+    if (quizStep !== undefined && !(Number.isInteger(quizStep) && quizStep >= 0 && quizStep < 20)) throw new HttpError(400, 'Quiz-ийн алхам буруу байна.')
 
     await db.transaction(async (tx) => {
       const [settingRows, questions] = await tx.read(['SELECT * FROM settings'], ['SELECT id FROM questions ORDER BY id'])
@@ -171,6 +174,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
         else if (playing !== undefined) changes.push(['final_playing', playing ? '1' : ''])
       }
       if (backdrop !== undefined) changes.push(['screen_backdrop', backdrop])
+      if (quizStep !== undefined) changes.push(['quiz_step', String(quizStep)])
       if (before !== after) changes.push(['dub_playing', ''])
       changes.push(['screen_mode', after])
       await tx.writeAll(...changes.map(([key, value]) => [SAVE_SETTING, key, value]))

@@ -112,13 +112,18 @@ test('тайзны дэлгэцийг удирдлагаас солино', asyn
   assert.equal((await screen()).mode, 'images')
   const { id } = (await admin('POST', '/admin/questions', { text: 'Дэлгэцийн асуулт?' })).body
   await admin('PATCH', '/admin/screen', { mode: 'vote', questionId: id })
-  assert.deepEqual(await screen(), { mode: 'vote', questionId: id, backdrop: 'slides' })
+  assert.deepEqual(await screen(), { mode: 'vote', questionId: id, backdrop: 'slides', quizStep: 0 })
   assert.equal((await admin('PATCH', '/admin/screen', { mode: 'buruu' })).status, 400)
   // “Зураг” хэсэгт тайзан дээр зураг, Artist, Party-ийн аль нь гарахыг сонгоно
   await admin('PATCH', '/admin/screen', { mode: 'images', backdrop: 'artist' })
-  assert.deepEqual(await screen(), { mode: 'images', questionId: id, backdrop: 'artist' })
+  assert.deepEqual(await screen(), { mode: 'images', questionId: id, backdrop: 'artist', quizStep: 0 })
   assert.equal((await admin('PATCH', '/admin/screen', { backdrop: 'disco' })).status, 400)
   await admin('PATCH', '/admin/screen', { backdrop: 'slides' })
+  // Game 1: Quiz-ийн танилцуулга, үе бүрийн дүрмийг дарааллаар нь гаргана
+  await admin('PATCH', '/admin/screen', { mode: 'game1', quizStep: 2 })
+  assert.equal((await screen()).quizStep, 2)
+  assert.equal((await admin('PATCH', '/admin/screen', { quizStep: -1 })).status, 400)
+  assert.equal((await admin('PATCH', '/admin/screen', { quizStep: 1.5 })).status, 400)
   await admin('DELETE', `/admin/questions/${id}`)
   assert.notEqual((await screen()).questionId, id)
   assert.equal((await device()('PATCH', '/admin/screen', { mode: 'images' })).status, 401)

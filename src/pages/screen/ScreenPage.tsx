@@ -10,6 +10,7 @@ import { AwardCeremony } from './AwardCeremony'
 import { BackdropVideo } from './Backdrop'
 import { DubPlayer } from './DubPlayer'
 import { PrizeWheel } from './PrizeWheel'
+import { QuizNight } from './QuizNight'
 import { TitleScreen } from './TitleScreen'
 
 const SLIDE_MS = 10_000
@@ -91,6 +92,7 @@ export default function ScreenPage() {
         }
       }} />
       <DubPlayer state={state} isPreview={isPreview} />
+      <QuizNight step={state?.screen.quizStep} />
       <TitleScreen mode={state?.screen.mode} />
       {!isPreview && <button className="fullscreen" onClick={toggleFullscreen}>Бүтэн дэлгэц болгох</button>}
     </Page>
