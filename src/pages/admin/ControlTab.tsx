@@ -8,7 +8,7 @@ import { ConfirmButton, StageButton, TextButton, useAdmin } from './actions'
 // Үдэшлэгийн хөтөлбөрийн дарааллаар
 const MODES: [ScreenMode, string][] = [
   ['images', 'Зураг'], ['game1', 'Game 1'], ['vote', 'Санал хураалт'], ['dub', 'Game 2'],
-  ['game3', 'Game 3'], ['final', 'Шагнал'], ['hero', 'Hero'], ['draw', 'Азтан'],
+  ['game3', 'Game 3'], ['final', 'Шагнал'], ['hero', 'Нууц агент'], ['draw', 'Азтан'],
 ]
 
 export function ControlTab() {
@@ -27,7 +27,8 @@ export function ControlTab() {
           : mode === 'draw' ? <DrawControl />
           : mode === 'dub' ? <DubControl />
           : mode === 'game1' ? <QuizControl />
-          : mode === 'game3' || mode === 'hero' ? <ModeNote>Тайзан дээр “{TITLE_SCREENS[mode]}” гэж томоор харагдаж байна.</ModeNote>
+          : mode === 'hero' ? <AgentControl />
+          : mode === 'game3' ? <ModeNote>Тайзан дээр “{TITLE_SCREENS[mode]}” гэж томоор харагдаж байна.</ModeNote>
           : <QuestionControl />}
         <SoundControl />
       </div>
@@ -153,6 +154,28 @@ function QuestionControl() {
   )
 }
 
+/** Нууц агент: асуулт → агент бүр → бүгд хамт */
+function AgentControl() {
+  const { state: { agents: { list, step, lastStep } }, act } = useAdmin()
+  if (!list.length) return <ModeNote warning>Дэлгэц дээр зөвхөн асуулт гарч байна. “Агент” хэсэгт агентуудаа сонгоно уу.</ModeNote>
+  const agent = list[step - 1]
+  const next = list[step]
+  const goTo = (agentStep: number) => act('PATCH', '/admin/screen', { agentStep })
+  return (
+    <>
+      <ModeNote>{!step ? 'Асуулт дэлгэц дээр гарсан.' : agent ? 'Агент дэлгэц дээр илчлэгдсэн.' : 'Бүх агент дэлгэц дээр хамт гарсан.'}</ModeNote>
+      <div className="current">
+        <p className="muted">{agent ? `Агент ${step}/${list.length}, ${agent.points} оноо` : `Нийт ${list.length} агент`}</p>
+        <h2>{agent ? agent.name : step ? 'Бүх агент' : 'Багийн нууц агент хэн байсан бэ?'}</h2>
+        <StageButton className="primary" disabled={step >= lastStep} onClick={() => goTo(step + 1)}>
+          {next ? `${step + 1}-р агентыг илчлэх` : step < lastStep ? 'Бүх агентыг хамт харуулах' : 'Бүгд илчлэгдсэн'}
+        </StageButton>
+        <StageButton className="step" disabled={!step} onClick={() => goTo(step - 1)}>Буцах</StageButton>
+      </div>
+    </>
+  )
+}
+
 /** Азтан тодруулах: хүрд эргэж дуусах хүртэл дахин эргүүлэхгүй */
 function DrawControl() {
   const { state, act, refresh } = useAdmin()
@@ -273,9 +296,9 @@ function SoundControl() {
   )
 }
 
-/** Дуу хэрэгтэй үед (эцсийн дүн, азтан, эх дуутай бичлэг) дуу гарахгүй бол дээд талд тод анхааруулна */
-function StageAlert({ state: { screen, dub, sound } }: { state: AdminState }) {
-  const isAudible = ['final', 'draw'].includes(screen.mode) || (screen.mode === 'dub' && !dub.muted)
+/** Дуу хэрэгтэй үед (эцсийн дүн, азтан, эх дуутай бичлэг, нууц агентын ая) дуу гарахгүй бол дээд талд тод анхааруулна */
+function StageAlert({ state: { screen, dub, sound, agentMusic } }: { state: AdminState }) {
+  const isAudible = ['final', 'draw'].includes(screen.mode) || (screen.mode === 'dub' && !dub.muted) || (screen.mode === 'hero' && agentMusic)
   if (!isAudible || !sound.volume || sound.stage === 'ready') return null
   return (
     <p className="alert" role="alert">

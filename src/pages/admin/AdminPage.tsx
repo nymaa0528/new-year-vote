@@ -3,6 +3,7 @@ import { Page } from '../../components/Page'
 import { api, messageOf, statusOf } from '../../lib/api'
 import { useAdminState, useTitle } from '../../lib/hooks'
 import { type Act, AdminContext } from './actions'
+import { AgentsTab } from './AgentsTab'
 import { ControlTab } from './ControlTab'
 import { GuestsTab } from './GuestsTab'
 import { LotteryTab } from './LotteryTab'
@@ -12,6 +13,7 @@ import { QuestionsTab } from './QuestionsTab'
 const TABS = [
   { id: 'control', label: 'Удирдах', Tab: ControlTab },
   { id: 'questions', label: 'Асуулт', Tab: QuestionsTab },
+  { id: 'agents', label: 'Агент', Tab: AgentsTab },
   { id: 'media', label: 'Медиа', Tab: MediaTab },
   { id: 'guests', label: 'Зочид', Tab: GuestsTab },
   { id: 'lottery', label: 'Сугалаа', Tab: LotteryTab },

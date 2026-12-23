@@ -17,7 +17,7 @@ export type Member = {
   team: string | null
   number: number | null
   table: number | null
-  isImposter: boolean
+  isAgent: boolean
 }
 
 export type Winner = { id: number; number: number; name: string; table: number }
@@ -30,6 +30,8 @@ export type Draw = {
   current?: Winner & { segments: number[]; ageMs: number }
   winners: Winner[]
 }
+
+export type Agent = { id: number; name: string; table: number | null; points: number; image: string | null }
 
 export type Dub = {
   videos: { id: number; name: string; url: string }[]
@@ -46,15 +48,17 @@ export type AdminState = {
   url: string
   qr: string
   uploads: 'disk' | 'blob'
-  lottery: { url: string; qr: string; tables: number; imposterText: string; greeting: string; members: Member[] }
+  lottery: { url: string; qr: string; tables: number; agentText: string; greeting: string; members: Member[] }
   questions: Question[]
   voters: { id: number; name: string; answered: number }[]
   images: { id: number; url: string }[]
   screen: { mode: ScreenMode; questionId: number | null; backdrop: Backdrop; quizStep: number }
   draw: Draw
+  agents: { list: Agent[]; step: number; lastStep: number }
   dub: Dub
   final: { questionId: number | null; started: boolean; revealed: boolean; playing: boolean }
   music: string
+  agentMusic: string
   sound: { volume: number; tests: number; stage: 'ready' | 'locked' | 'closed' }
 }
 
@@ -64,5 +68,5 @@ export type VoterState =
   | { name: null; members: PersonChoice[] }
   | { name: string; answered: number; pending: PendingQuestion[] }
 
-export type Ticket = { name: string; number: number; table: number; isImposter: boolean; text: string }
+export type Ticket = { name: string; number: number; table: number; isAgent: boolean; text: string }
 export type LotteryState = { ticket: Ticket } | { ticket: null; members: PersonChoice[]; tables: number }

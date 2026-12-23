@@ -54,14 +54,14 @@ export function TicketDeck({ ticket, isNew }: { ticket: Ticket; isNew: boolean }
     topCard().style.transform = ''
   }
 
-  // Хоёр картын гадна тал ижил: хажуугийн хүн хэн imposter болохыг ялгахгүй
+  // Хоёр картын гадна тал ижил: хажуугийн хүн нууц агент эсэхийг ялгахгүй
   return (
     <>
       <div className={isDealing ? 'deck deal' : 'deck'} onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onRelease} onPointerCancel={onRelease}>
-        <article ref={back} className={`card secret ${isFront ? 'under' : 'top'}`} aria-label={ticket.isImposter ? 'Imposter' : 'Мэндчилгээ'} aria-hidden={isFront}>
-          {ticket.isImposter
-            ? <><p className="secret-word">IMPOSTER</p><p className="secret-text">{ticket.text}</p></>
+        <article ref={back} className={`card secret ${isFront ? 'under' : 'top'}`} aria-label={ticket.isAgent ? 'Нууц агент' : 'Мэндчилгээ'} aria-hidden={isFront}>
+          {ticket.isAgent
+            ? <><p className="secret-word">НУУЦ АГЕНТ</p><p className="secret-text">{ticket.text}</p></>
             : <><img src="/logo-mark.png" alt="" draggable={false} /><p className="secret-text greeting-text">{ticket.text}</p></>}
           <p className="secret-table">Таны ширээ: {ticket.table}</p>
         </article>

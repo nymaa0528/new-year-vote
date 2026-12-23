@@ -29,6 +29,10 @@ function createSound() {
 
   let musicUrl = ''
   let music: Promise<AudioBuffer | null> = Promise.resolve(null)
+  let themeUrl = ''
+  let theme: Promise<AudioBuffer | null> = Promise.resolve(null)
+  let themeVoice: Voice | null = null
+  let themeTurn = 0
   let suspenseVoice: Voice | null = null
   let suspenseTurn = 0
   let effectsTurn = 0
@@ -102,6 +106,24 @@ function createSound() {
       }
     },
     stop,
+    /** Нууц агентын ая: дэлгэц солигдтол тасралтгүй давтагдана */
+    loadTheme(url: string) {
+      if (url === themeUrl) return
+      themeUrl = url
+      theme = url ? load(url) : Promise.resolve(null)
+    },
+    async startTheme() {
+      const mine = ++themeTurn
+      const buffer = await theme
+      if (!buffer || mine !== themeTurn) return
+      themeVoice = play(buffer, 0.9)
+      themeVoice.source.loop = true
+    },
+    stopTheme() {
+      themeTurn++
+      if (themeVoice) fadeOut(themeVoice, 1)
+      themeVoice = null
+    },
     /** Нэр дэвшигч бүрийг танилцуулахад */
     applause: () => void playEffect(claps, 0.7, { seconds: 3.5, spread: 6, fadeIn: 0.3 }),
     reveal() {

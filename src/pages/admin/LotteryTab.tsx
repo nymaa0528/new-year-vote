@@ -24,9 +24,9 @@ function Tickets() {
         <ul className="table-summary">
           {Array.from({ length: tables }, (_, i) => {
             const seated = taken.filter((m) => m.table === i + 1)
-            const imposter = seated.find((m) => m.isImposter)
+            const agents = members.filter((m) => m.isAgent && (m.table ?? m.assignedTable) === i + 1)
             return (
-              <li key={i}><b>{i + 1}-р ширээ</b> {seated.length} хүн. <span className={imposter && 'muted'}>{imposter ? `Imposter: ${imposter.name}` : 'Imposter хараахан гараагүй'}</span></li>
+              <li key={i}><b>{i + 1}-р ширээ</b> {seated.length} хүн. <span className="muted">{agents.length ? `Нууц агент: ${agents.map((m) => m.name).join(', ')}` : 'Нууц агент сонгоогүй'}</span></li>
             )
           })}
         </ul>
@@ -34,7 +34,7 @@ function Tickets() {
         <ul>
           {taken.map((m) => (
             <li key={m.id} className="voter">
-              <span><b>{m.number}</b> {m.name}, {m.table}-р ширээ{m.isImposter && <span className="award"> Imposter</span>}</span>
+              <span><b>{m.number}</b> {m.name}, {m.table}-р ширээ{m.isAgent && <span className="award"> Нууц агент</span>}</span>
               <DeleteButton path={`/admin/lottery/tickets/${m.id}`} confirmText={`${m.name}-ийн ${m.number} дугаарыг цуцлах уу?`}>Цуцлах</DeleteButton>
             </li>
           ))}
@@ -69,7 +69,7 @@ function Winners() {
   )
 }
 
-type Draft = { tables: string; names: string; imposterText: string; greeting: string }
+type Draft = { tables: string; names: string; agentText: string; greeting: string }
 
 function LotterySettings() {
   const { state: { lottery } } = useAdmin()
@@ -77,7 +77,7 @@ function LotterySettings() {
   const values = draft ?? {
     tables: String(lottery.tables),
     names: formatMembers(lottery.members),
-    imposterText: lottery.imposterText,
+    agentText: lottery.agentText,
     greeting: lottery.greeting,
   }
   const field = (name: keyof Draft) => ({
@@ -94,8 +94,8 @@ function LotterySettings() {
       <label>Ширээний тоо <input type="number" min="1" max="100" inputMode="numeric" {...field('tables')} /></label>
       <label>Хүмүүс, ширээ <textarea rows={10} placeholder="Б.Болд, 1" {...field('names')} />
         <span className="muted">Мөр бүрт нэг хүн: “Нэр, ширээ”. Ширээгүй бичвэл хүн өөрөө сонгоно. Одоо {people.length} хүн{freeCount ? `, үүнээс ${freeCount} нь ширээгүй.` : '.'}</span></label>
-      <label>Imposter-ийн тайлбар <textarea rows={2} maxLength={300} {...field('imposterText')} />
-        <span className="muted">Ширээ бүрийн нэг хүний картын ард “IMPOSTER” гэсэн үгийн доор гарна.</span></label>
+      <label>Нууц агентын тайлбар <textarea rows={2} maxLength={300} {...field('agentText')} />
+        <span className="muted">Нууц агентын картын ард “НУУЦ АГЕНТ” гэсэн үгийн доор гарна. Агентуудаа “Агент” хэсэгт сонгоно.</span></label>
       <label>Мэндчилгээ <textarea rows={2} maxLength={300} {...field('greeting')} />
         <span className="muted">Бусад хүмүүсийн картын ард гарна.</span></label>
     </SaveForm>

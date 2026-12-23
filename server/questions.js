@@ -1,7 +1,7 @@
 import { MEDIA_FILE } from '../shared/media.js'
 import { HttpError, clean, keyOf } from './util.js'
 
-const isImage = (file) => typeof file === 'string' && MEDIA_FILE.test(file) && /\.(jpg|png|gif|webp)$/.test(file)
+export const isImage = (file) => typeof file === 'string' && MEDIA_FILE.test(file) && /\.(jpg|png|gif|webp)$/.test(file)
 
 export function parseQuestion(body) {
   const text = clean(body?.text)

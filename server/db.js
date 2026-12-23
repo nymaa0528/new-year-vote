@@ -46,11 +46,14 @@ const SCHEMA = [
     member_id INTEGER PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
     number INTEGER NOT NULL UNIQUE,
     table_no INTEGER NOT NULL,
-    is_imposter INTEGER NOT NULL DEFAULT 0,
     token TEXT NOT NULL UNIQUE
   )`,
-  // Ширээний хэд дэх хүн imposter болох вэ
-  'CREATE TABLE IF NOT EXISTS table_slots (table_no INTEGER PRIMARY KEY, slot INTEGER NOT NULL)',
+  // Нууц агентаар сонгогдсон хүмүүс, ширээндээ авчирсан оноо
+  `CREATE TABLE IF NOT EXISTS agents (
+    member_id INTEGER PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
+    points INTEGER NOT NULL DEFAULT 0,
+    image TEXT
+  )`,
   // segments нь азтан тодрох үед хүрдэн дээр байсан дугаарууд
   `CREATE TABLE IF NOT EXISTS draws (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

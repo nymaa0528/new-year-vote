@@ -31,19 +31,21 @@ export function mediaRoutes(db, storage) {
     res.status(201).json({ image: await storage.receive(req, res, 'image') })
   })
 
-  const replaceMusic = async (file) => {
-    const previous = (await loadSettings(db))('music')
-    await db.run(SAVE_SETTING, 'music', file)
+  const replaceMusic = async (key, file) => {
+    const previous = (await loadSettings(db))(key)
+    await db.run(SAVE_SETTING, key, file)
     await storage.remove([previous])
   }
-  router.post('/music', async (req, res) => {
-    await replaceMusic(await storage.receive(req, res, 'audio'))
-    res.status(201).json({ ok: true })
-  })
-  router.delete('/music', async (req, res) => {
-    await replaceMusic('')
-    res.json({ ok: true })
-  })
+  for (const [path, key] of [['/music', 'music'], ['/agent-music', 'agent_music']]) {
+    router.post(path, async (req, res) => {
+      await replaceMusic(key, await storage.receive(req, res, 'audio'))
+      res.status(201).json({ ok: true })
+    })
+    router.delete(path, async (req, res) => {
+      await replaceMusic(key, '')
+      res.json({ ok: true })
+    })
+  }
 
   router.post('/videos', async (req, res) => {
     const name = clean(req.query.name).slice(0, 100) || 'Бичлэг'

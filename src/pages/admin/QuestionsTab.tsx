@@ -1,9 +1,9 @@
 import { type FormEvent, type KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Results } from '../../components/Results'
-import { api, messageOf, uploadMedia } from '../../lib/api'
+import { api, messageOf } from '../../lib/api'
 import type { Member, Question, Result } from '../../lib/types'
 import { DeleteButton, TextButton, useAdmin } from './actions'
-import { IMAGE_TYPES } from './MediaTab'
+import { ImagePicker } from './ImagePicker'
 import { squash, teamNamesOf } from './teams'
 
 export function QuestionsTab() {
@@ -139,32 +139,12 @@ function OptionRow({ option, members, isLocked, onChange, onKeyDown, onRemove, o
   onRemove: () => void
   onError: (message: string) => void
 }) {
-  const { state: { uploads } } = useAdmin()
-  const file = useRef<HTMLInputElement>(null)
-  const [isUploading, setIsUploading] = useState(false)
   const teams = [...new Set([...teamNamesOf(members), option.team].filter(Boolean))]
   const memberTeams = useMemo(() => new Map(members.filter((m) => m.team).map((m) => [squash(m.name), m.team!])), [members])
 
-  async function pick(picked?: File) {
-    if (!picked) return
-    setIsUploading(true)
-    onError('')
-    try {
-      onChange({ image: (await uploadMedia<{ image: string }>(uploads, 'image', '/admin/option-images', picked)).image })
-    } catch (e) {
-      onError(messageOf(e))
-    }
-    setIsUploading(false)
-  }
   return (
     <div className="option-row">
-      <button type="button" className="pick" disabled={isUploading} aria-label={option.image ? 'Зургийг солих' : 'Зураг оруулах'} onClick={() => file.current!.click()}>
-        {option.image ? <img src={`/images/${option.image}`} alt="" /> : 'Зураг'}
-      </button>
-      <input ref={file} type="file" accept={IMAGE_TYPES} hidden onChange={(e) => {
-        pick(e.target.files?.[0])
-        e.target.value = ''
-      }} />
+      <ImagePicker image={option.image} onPick={(image) => onChange({ image })} onError={onError} />
       <input name="option" value={option.text} maxLength={100} aria-label="Хариулт" readOnly={isLocked} autoFocus={option.isNew} onKeyDown={onKeyDown}
         // Хүний нэр бичихэд баг нь өөрөө сонгогдоно
         onChange={(e) => onChange({ text: e.target.value, team: memberTeams.get(squash(e.target.value)) ?? option.team })} />

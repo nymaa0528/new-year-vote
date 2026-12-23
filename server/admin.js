@@ -1,6 +1,7 @@
 import { randomInt } from 'node:crypto'
 import express from 'express'
 import QRCode from 'qrcode'
+import { AGENTS_QUERY, agentState, lastAgentStep, saveAgents } from './agents.js'
 import { SAVE_SETTING, settingsFrom } from './db.js'
 import { lotterySettings, saveLottery, saveTeams, writeRoster } from './lottery.js'
 import { dubState } from './media.js'
@@ -85,15 +86,16 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
   router.get('/state', async (req, res) => {
     const url = voteUrl(req)
     const lotteryUrl = `${url.replace(/\/+$/, '')}/lottery`
-    const [settingRows, images, videos, draws, members, voters, ...resultRows] = await db.read(
+    const [settingRows, images, videos, draws, members, voters, agents, ...resultRows] = await db.read(
       ['SELECT * FROM settings'],
       ['SELECT id, file FROM images ORDER BY id'],
       ['SELECT id, name, file FROM videos ORDER BY id'],
       ['SELECT * FROM draws ORDER BY id'],
-      [`SELECT m.id, m.name, m.table_no AS assignedTable, m.team, t.number, t.table_no AS "table", t.is_imposter AS isImposter
-        FROM members m LEFT JOIN tickets t ON t.member_id = m.id ORDER BY m.id`],
+      [`SELECT m.id, m.name, m.table_no AS assignedTable, m.team, t.number, t.table_no AS "table", a.member_id IS NOT NULL AS isAgent
+        FROM members m LEFT JOIN tickets t ON t.member_id = m.id LEFT JOIN agents a ON a.member_id = m.id ORDER BY m.id`],
       [`SELECT v.id, v.name, COUNT(a.question_id) AS answered
         FROM voters v LEFT JOIN answers a ON a.voter_id = v.id GROUP BY v.id ORDER BY v.id`],
+      [AGENTS_QUERY],
       ...RESULT_QUERIES,
     )
     const setting = settingsFrom(settingRows)
@@ -101,6 +103,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
     // Сонгосон асуулт устсан бол эхнийхийг харуулна
     const selected = (key) => (questions.find((q) => q.id === Number(setting(key, '0'))) ?? questions[0])?.id ?? null
     const music = setting('music')
+    const agentMusic = setting('agent_music')
     res.json({
       url,
       qr: await qrOf(url),
@@ -109,7 +112,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
         url: lotteryUrl,
         qr: await qrOf(lotteryUrl),
         ...lotterySettings(setting),
-        members: members.map((m) => ({ ...m, isImposter: Boolean(m.isImposter) })),
+        members: members.map((m) => ({ ...m, isAgent: Boolean(m.isAgent) })),
       },
       questions,
       voters,
@@ -121,6 +124,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
         quizStep: Number(setting('quiz_step', '0')),
       },
       draw: drawState(members, draws, setting),
+      agents: agentState(agents, setting),
       dub: dubState(videos, setting),
       final: {
         questionId: selected('final_question'),
@@ -129,6 +133,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
         playing: setting('final_playing') === '1',
       },
       music: music && `/images/${music}`,
+      agentMusic: agentMusic && `/images/${agentMusic}`,
       sound: {
         volume: Number(setting('sound_volume', '80')),
         tests: Number(setting('sound_tests', '0')),
@@ -138,7 +143,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
   })
 
   router.patch('/screen', async (req, res) => {
-    const { mode, questionId, started, revealed, playing, backdrop, quizStep } = req.body ?? {}
+    const { mode, questionId, started, revealed, playing, backdrop, quizStep, agentStep } = req.body ?? {}
     if (mode !== undefined && !SCREEN_MODES.includes(mode)) throw new HttpError(400, 'Дэлгэцийн горим буруу байна.')
     if (backdrop !== undefined && !BACKDROPS.includes(backdrop)) throw new HttpError(400, 'Дэлгэцийн төрөл буруу байна.')
     // Quiz-ийн хуудасны тоо тайзны кодонд байдаг тул энд зөвхөн хязгаарыг шалгана
@@ -173,12 +178,23 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
         } else if (started) changes.push(['final_started', '1'])
         else if (playing !== undefined) changes.push(['final_playing', playing ? '1' : ''])
       }
+      if (before !== 'hero' && after === 'hero') changes.push(['agent_step', '0'])
+      if (agentStep !== undefined) {
+        const { count } = await tx.get('SELECT COUNT(*) AS count FROM agents')
+        if (!Number.isInteger(agentStep) || agentStep < 0 || agentStep > lastAgentStep(count)) throw new HttpError(400, 'Агент олдсонгүй.')
+        changes.push(['agent_step', String(agentStep)])
+      }
       if (backdrop !== undefined) changes.push(['screen_backdrop', backdrop])
       if (quizStep !== undefined) changes.push(['quiz_step', String(quizStep)])
       if (before !== after) changes.push(['dub_playing', ''])
       changes.push(['screen_mode', after])
       await tx.writeAll(...changes.map(([key, value]) => [SAVE_SETTING, key, value]))
     })
+    res.json({ ok: true })
+  })
+
+  router.put('/agents', async (req, res) => {
+    await storage.remove(await db.transaction((tx) => saveAgents(tx, req.body)))
     res.json({ ok: true })
   })
 
@@ -271,22 +287,14 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
 
   // Буруу нэр сонгосон хүний дугаарыг цуцалж, дахин авах боломж олгоно
   router.delete('/lottery/tickets/:memberId', async (req, res) => {
-    await db.transaction(async (tx) => {
-      const ticket = await tx.get('SELECT * FROM tickets WHERE member_id = ?', Number(req.params.memberId) || 0)
-      if (!ticket) throw new HttpError(404, 'Сугалаа олдсонгүй.')
-      await tx.run('DELETE FROM tickets WHERE member_id = ?', ticket.member_id)
-      if (ticket.is_imposter) {
-        // Тухайн ширээнд дараагийн бүртгүүлэх хүн imposter болно
-        await tx.run('UPDATE table_slots SET slot = (SELECT COUNT(*) + 1 FROM tickets WHERE table_no = ?) WHERE table_no = ?',
-          ticket.table_no, ticket.table_no)
-      }
-    })
+    const { changes } = await db.run('DELETE FROM tickets WHERE member_id = ?', Number(req.params.memberId) || 0)
+    if (!changes) throw new HttpError(404, 'Сугалаа олдсонгүй.')
     res.json({ ok: true })
   })
 
   router.delete('/lottery/tickets', async (req, res) => {
     await db.writeAll(
-      ['DELETE FROM draws'], ['DELETE FROM tickets'], ['DELETE FROM table_slots'],
+      ['DELETE FROM draws'], ['DELETE FROM tickets'],
       // Холиж байхад устгавал хүрд гацахгүй, шинэ сугалаа эрэмбэтэй эхэлнэ
       ["DELETE FROM settings WHERE key IN ('draw_shuffling', 'draw_order', 'draw_shuffled_at')"],
     )

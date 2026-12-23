@@ -21,7 +21,7 @@ function canPlayVideo(file: File) {
 }
 
 export function MediaTab() {
-  const { state: { images, dub, music, uploads } } = useAdmin()
+  const { state: { images, dub, music, agentMusic, uploads } } = useAdmin()
   return (
     <div className="stack">
       <section className="panel stack">
@@ -51,17 +51,27 @@ export function MediaTab() {
           await uploadMedia(uploads, 'video', `/admin/videos?name=${encodeURIComponent(name)}`, file)
         }} />
       </section>
-      <section className="panel stack">
-        <h2>Эцсийн дүнгийн ая</h2>
-        <p className="muted">
-          {music ? '“Ая явуулах” дарахад энэ ая тоглож, ялагч гарахад зогсоно.' : 'Ая оруулаагүй тул “Ая явуулах” дарахад бөмбөрийн дуу тоглоно.'}
-        </p>
-        {music && <audio src={music} controls />}
-        <Uploader label="Ая оруулах" noun="аяыг" accept="audio/*,.mp3,.m4a,.wav,.ogg" upload={(file) => uploadMedia(uploads, 'audio', '/admin/music', file)}>
-          {music && <DeleteButton path="/admin/music" confirmText="Аяыг хасах уу?">Аяыг хасах</DeleteButton>}
-        </Uploader>
-      </section>
+      <MusicPanel title="Эцсийн дүнгийн ая" url={music} path="/admin/music">
+        {music ? '“Ая явуулах” дарахад энэ ая тоглож, ялагч гарахад зогсоно.' : 'Ая оруулаагүй тул “Ая явуулах” дарахад бөмбөрийн дуу тоглоно.'}
+      </MusicPanel>
+      <MusicPanel title="Нууц агентын ая" url={agentMusic} path="/admin/agent-music">
+        {agentMusic ? '“Нууц агент” дэлгэц гарсан даруй эхэлж, өөр дэлгэц рүү шилжтэл давтагдана.' : 'Ая оруулаагүй тул “Нууц агент” дэлгэц чимээгүй байна.'}
+      </MusicPanel>
     </div>
+  )
+}
+
+function MusicPanel({ title, url, path, children }: { title: string; url: string; path: string; children: ReactNode }) {
+  const { state: { uploads } } = useAdmin()
+  return (
+    <section className="panel stack">
+      <h2>{title}</h2>
+      <p className="muted">{children}</p>
+      {url && <audio src={url} controls />}
+      <Uploader label="Ая оруулах" noun="аяыг" accept="audio/*,.mp3,.m4a,.wav,.ogg" upload={(file) => uploadMedia(uploads, 'audio', path, file)}>
+        {url && <DeleteButton path={path} confirmText="Аяыг хасах уу?">Аяыг хасах</DeleteButton>}
+      </Uploader>
+    </section>
   )
 }
 

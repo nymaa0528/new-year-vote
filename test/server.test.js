@@ -151,6 +151,63 @@ test('тайзны дэлгэцийг хөтөлбөрийн бүх хэсэг �
   assert.equal((await admin('PATCH', '/admin/screen', { mode: 'game4' })).status, 400)
 })
 
+test('удирдлагаас сонгосон нууц агентууд нэг нэгээр нь илчлэгдэнэ', async () => {
+  const admin = await adminDevice()
+  const state = async () => (await admin('GET', '/admin/state')).body
+  const agents = async () => (await state()).agents
+  const save = (...list) => admin('PUT', '/admin/agents', { agents: list })
+  const goTo = async (agentStep) => (await admin('PATCH', '/admin/screen', { agentStep })).status
+  const enter = async () => {
+    await admin('PATCH', '/admin/screen', { mode: 'images' })
+    await admin('PATCH', '/admin/screen', { mode: 'hero' })
+  }
+  await enter()
+  assert.deepEqual(await agents(), { list: [], step: 0, lastStep: 0 })
+  assert.equal(await goTo(1), 400)
+
+  const people = ['Агент А', 'Агент Б', 'Зочин В', 'Зочин Г'].map((name, i) => ({ name, table: (i % 2) + 1 }))
+  await admin('PUT', '/admin/lottery', { tables: 2, agentText: 'Нууц', greeting: 'Мэнд', members: people })
+  const [a, b, guest] = (await state()).lottery.members
+  const { image } = (await admin('POST', '/admin/option-images', png)).body
+  assert.equal((await save({ id: a.id, points: -1 })).status, 400)
+  assert.equal((await save({ id: a.id, points: 1.5 })).status, 400)
+  assert.equal((await save({ id: 999_999, points: 0 })).status, 400)
+  assert.equal((await save({ id: a.id, points: 0 }, { id: a.id, points: 0 })).status, 400)
+  assert.equal((await save({ id: b.id, points: 5, image: '../vote.db' }, { id: a.id, points: 120, image })).status, 200)
+  assert.deepEqual((await agents()).list, [
+    { id: a.id, name: 'Агент А', table: 1, points: 120, image },
+    { id: b.id, name: 'Агент Б', table: 2, points: 5, image: null },
+  ])
+
+  // Зөвхөн сонгосон хүний карт дээр гарна
+  const phone = device()
+  const card = (await phone('POST', '/lottery', { memberId: a.id })).body.ticket
+  assert.deepEqual([card.isAgent, card.text], [true, 'Нууц'])
+  assert.deepEqual((await phone('GET', '/lottery')).body.ticket, card)
+  const other = (await device()('POST', '/lottery', { memberId: guest.id })).body.ticket
+  assert.deepEqual([other.isAgent, other.text], [false, 'Мэнд'])
+
+  // Хоёр агент, дараа нь бүгд хамт
+  for (const step of [1, 2, 3]) {
+    assert.equal(await goTo(step), 200)
+    assert.equal((await agents()).step, step)
+  }
+  assert.equal(await goTo(4), 400)
+  await enter()
+  assert.equal((await agents()).step, 0)
+
+  // Туршилтын сугалааг цэвэрлэхэд сонгосон агентууд үлдэнэ
+  await admin('DELETE', '/admin/lottery/tickets')
+  assert.equal((await agents()).list.length, 2)
+  const without = people.filter((p) => p.name !== 'Агент А')
+  assert.equal((await admin('PUT', '/admin/lottery', { tables: 2, agentText: 'Нууц', greeting: 'Мэнд', members: without })).status, 409)
+  await save({ id: b.id, points: 5 })
+  assert.equal(readdirSync(imagesDir).includes(image), false)
+  await save()
+  await admin('PUT', '/admin/lottery', { tables: 5, agentText: 'Нууц', greeting: 'Мэнд', members: [] })
+  await admin('PATCH', '/admin/screen', { mode: 'images' })
+})
+
 test('эцсийн дүнг шагнал бүрээр, ялагчийг нь нууж эхэлж гаргана', async () => {
   const admin = await adminDevice()
   const state = async () => (await admin('GET', '/admin/state')).body
@@ -219,6 +276,17 @@ test('ая оруулах, солих, хасах', async () => {
   assert.equal(audioFiles(), 0)
 })
 
+test('нууц агентын ая эцсийн дүнгийн аянаас тусдаа', async () => {
+  const admin = await adminDevice()
+  const state = async () => (await admin('GET', '/admin/state')).body
+  assert.equal((await state()).agentMusic, '')
+  await admin('POST', '/admin/agent-music', Buffer.from('ID3 agent'))
+  assert.match((await state()).agentMusic, /^\/images\/[0-9a-f]{24}\.mp3$/)
+  assert.equal((await state()).music, '')
+  await admin('DELETE', '/admin/agent-music')
+  assert.equal((await state()).agentMusic, '')
+})
+
 test('дууг удирдлагаас тохируулж, тайзны дэлгэцийн төлөвийг харна', async () => {
   const admin = await adminDevice()
   const sound = async (query = '') => (await admin('GET', `/admin/state${query}`)).body.sound
@@ -246,14 +314,17 @@ test('өмнөх хувилбарын өгөгдлийн санг хэвээр �
   db.close()
 })
 
-test('сугалаа: хүн бүр нэг дугаар авч, ширээ бүрт нэг imposter гарна', async () => {
+test('сугалаа: хүн бүр нэг дугаар авч, нууц агент картаараа мэднэ', async () => {
   const admin = await adminDevice()
   const names = Array.from({ length: 12 }, (_, i) => ({ name: `Гишүүн ${i + 1}`, table: null }))
-  const settings = { members: names, tables: 3, imposterText: 'Нууцаа хадгал', greeting: 'Шинэ оны мэнд' }
+  const settings = { members: names, tables: 3, agentText: 'Нууцаа хадгал', greeting: 'Шинэ оны мэнд' }
   assert.equal((await admin('PUT', '/admin/lottery', { ...settings, tables: 0 })).status, 400)
   assert.equal((await admin('PUT', '/admin/lottery', { ...settings, members: [{ name: 'Бат' }, { name: ' бат ' }] })).status, 400)
   assert.equal((await admin('PUT', '/admin/lottery', { ...settings, members: [{ name: 'Бат', table: 4 }] })).status, 400)
   assert.equal((await admin('PUT', '/admin/lottery', settings)).status, 200)
+
+  const chosen = (await admin('GET', '/admin/state')).body.lottery.members[4]
+  await admin('PUT', '/admin/agents', { agents: [{ id: chosen.id, points: 0 }] })
 
   const first = device()
   const open = await first('GET', '/lottery')
@@ -276,22 +347,19 @@ test('сугалаа: хүн бүр нэг дугаар авч, ширээ бү�
     tickets.push((await device()('POST', '/lottery', { memberId: member.id, table: ((i + 1) % 3) + 1 })).body.ticket)
   }
   assert.deepEqual(tickets.map((t) => t.number).sort((a, b) => a - b), Array.from({ length: 12 }, (_, i) => i + 1))
-  for (const table of [1, 2, 3]) {
-    const imposters = tickets.filter((t) => t.table === table && t.isImposter)
-    assert.equal(imposters.length, 1, `${table}-р ширээ`)
-  }
-  assert.ok(tickets.every((t) => t.text === (t.isImposter ? 'Нууцаа хадгал' : 'Шинэ оны мэнд')))
+  assert.deepEqual(tickets.filter((t) => t.isAgent).map((t) => t.name), [chosen.name])
+  assert.ok(tickets.every((t) => t.text === (t.isAgent ? 'Нууцаа хадгал' : 'Шинэ оны мэнд')))
+  await admin('PUT', '/admin/agents', { agents: [] })
 
   // Сугалаа авсан хүнийг хасах, ширээг цөөлөх боломжгүй
   assert.equal((await admin('PUT', '/admin/lottery', { ...settings, members: names.slice(1) })).status, 409)
   assert.equal((await admin('PUT', '/admin/lottery', { ...settings, tables: 2 })).status, 409)
 
-  // Imposter-ийн дугаарыг цуцалбал тэр ширээний дараагийн хүн imposter болно
+  // Дугаарыг нь цуцалбал дахин авч болно
   const state = async () => (await admin('GET', '/admin/state')).body.lottery
-  const imposter = (await state()).members.find((m) => m.isImposter && m.table === 2)
-  await admin('DELETE', `/admin/lottery/tickets/${imposter.id}`)
-  const again = await device()('POST', '/lottery', { memberId: imposter.id, table: 2 })
-  assert.equal(again.body.ticket.isImposter, true)
+  assert.equal((await admin('DELETE', `/admin/lottery/tickets/${chosen.id}`)).status, 200)
+  assert.equal((await admin('DELETE', `/admin/lottery/tickets/${chosen.id}`)).status, 404)
+  assert.equal((await device()('POST', '/lottery', { memberId: chosen.id, table: 2 })).status, 200)
 
   await admin('DELETE', '/admin/lottery/tickets')
   assert.ok((await state()).members.every((m) => m.number === null))
@@ -318,7 +386,7 @@ test('сугалаа тайзны дэлгэцийн горим биш, тусд
 test('хүрдээр азтан тодруулахад нэг хүн хоёр удаа тодрохгүй', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
   const admin = await adminDevice()
-  const settings = { tables: 2, imposterText: 'Нууц', greeting: 'Мэнд' }
+  const settings = { tables: 2, agentText: 'Нууц', greeting: 'Мэнд' }
   await admin('DELETE', '/admin/lottery/tickets')
   await admin('PUT', '/admin/lottery', { ...settings, members: ['Ану', 'Болд', 'Цэцэг'].map((name) => ({ name, table: 1 })) })
   const draw = async () => (await admin('GET', '/admin/state')).body.draw
@@ -372,7 +440,7 @@ test('холиход дугаарын дараалал солигдож, хол�
   const admin = await adminDevice()
   await admin('DELETE', '/admin/lottery/tickets')
   await admin('PUT', '/admin/lottery', {
-    tables: 2, imposterText: 'Нууц', greeting: 'Мэнд',
+    tables: 2, agentText: 'Нууц', greeting: 'Мэнд',
     members: Array.from({ length: 12 }, (_, i) => ({ name: `Холих ${i + 1}`, table: 1 })),
   })
   for (const m of (await device()('GET', '/lottery')).body.members) await device()('POST', '/lottery', { memberId: m.id })
@@ -427,7 +495,7 @@ test('баг: нэрээ сонгож орно, өөрийн багийн хүн
   const admin = await adminDevice()
   await admin('DELETE', '/admin/lottery/tickets')
   const people = ['Ану', 'Болд', 'Цэцэг', 'Тэмүүлэн', 'Э. Сараа']
-  await admin('PUT', '/admin/lottery', { tables: 2, imposterText: 'Нууц', greeting: 'Мэнд', members: people.map((name) => ({ name, table: null })) })
+  await admin('PUT', '/admin/lottery', { tables: 2, agentText: 'Нууц', greeting: 'Мэнд', members: people.map((name) => ({ name, table: null })) })
   assert.equal((await admin('PUT', '/admin/teams', { teams: [{ name: 'ET1', members: ['Хэн нэгэн'] }] })).status, 400)
   assert.equal((await admin('PUT', '/admin/teams', { teams: [{ name: 'ET1', members: ['Ану'] }, { name: 'ET2', members: ['Ану'] }] })).status, 400)
   // Зайтай, зайгүй бичсэн нэрийг нэг хүн гэж танина
@@ -465,7 +533,7 @@ test('баг: нэрээ сонгож орно, өөрийн багийн хүн
 test('сугалаа авсан утсаар санал өгөхөд нэрээ дахин сонгохгүй', async () => {
   const admin = await adminDevice()
   const people = ['Ану', 'Болд', 'Цэцэг', 'Тэмүүлэн', 'Э. Сараа', 'Хонгор', 'Мөнх']
-  await admin('PUT', '/admin/lottery', { tables: 2, imposterText: 'Нууц', greeting: 'Мэнд', members: people.map((name) => ({ name, table: null })) })
+  await admin('PUT', '/admin/lottery', { tables: 2, agentText: 'Нууц', greeting: 'Мэнд', members: people.map((name) => ({ name, table: null })) })
   const members = (await device()('GET', '/lottery')).body.members
   const id = (name) => members.find((m) => m.name === name).id
 
@@ -504,7 +572,7 @@ test('гишүүд, баг, сугалааны тохиргоо JSON файлд 
   const lottery = async (admin) => (await admin('GET', '/admin/state')).body.lottery
   const read = () => JSON.parse(readFileSync(rosterPath, 'utf8'))
   const expected = {
-    tables: 3, imposterText: 'Нууц', greeting: 'Мэнд',
+    tables: 3, agentText: 'Нууц', greeting: 'Мэнд',
     members: [{ name: 'Ану', table: 2, team: 'ET1' }, { name: 'Болд', table: null, team: null }],
   }
   try {
@@ -518,7 +586,7 @@ test('гишүүд, баг, сугалааны тохиргоо JSON файлд 
     const dbPath = join(dir, 'vote.db')
     await run(dbPath, async (admin) => {
       const state = await lottery(admin)
-      assert.deepEqual([state.tables, state.imposterText, state.greeting], [3, 'Нууц', 'Мэнд'])
+      assert.deepEqual([state.tables, state.agentText, state.greeting], [3, 'Нууц', 'Мэнд'])
       assert.deepEqual(state.members.map((m) => [m.name, m.assignedTable, m.team]), [['Ану', 2, 'ET1'], ['Болд', null, null]])
     })
     // Гараар зассан файл дахин эхлэхэд орно
@@ -589,7 +657,7 @@ test('зэрэг дугаар авахад давхцахгүй, нэг нэрэ
   const admin = await adminDevice()
   await admin('DELETE', '/admin/lottery/tickets')
   const people = Array.from({ length: 20 }, (_, i) => ({ name: `Зэрэг ${i + 1}`, table: (i % 4) + 1 }))
-  const settings = { tables: 4, imposterText: 'Нууц', greeting: 'Мэнд', members: people }
+  const settings = { tables: 4, agentText: 'Нууц', greeting: 'Мэнд', members: people }
   assert.equal((await admin('PUT', '/admin/lottery', settings)).status, 200)
   const { members } = (await device()('GET', '/lottery')).body
 
@@ -597,7 +665,7 @@ test('зэрэг дугаар авахад давхцахгүй, нэг нэрэ
   assert.ok(tickets.every((t) => t.status === 200))
   assert.equal(new Set(tickets.map((t) => t.body.ticket.number)).size, 20)
   for (const table of [1, 2, 3, 4]) {
-    assert.equal(tickets.filter((t) => t.body.ticket.table === table && t.body.ticket.isImposter).length, 1)
+    assert.equal(tickets.filter((t) => t.body.ticket.table === table).length, 5)
   }
 
   await admin('DELETE', '/admin/lottery/tickets')
