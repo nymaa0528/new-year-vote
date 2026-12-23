@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { AdminState, ScreenMode } from '../../lib/types'
 import { BACKDROPS } from '../screen/Backdrop'
 import { TITLE_SCREENS } from '../screen/TitleScreen'
-import { StageButton, TextButton, useAdmin } from './actions'
+import { ConfirmButton, StageButton, TextButton, useAdmin } from './actions'
 
 // Үдэшлэгийн хөтөлбөрийн дарааллаар
 const MODES: [ScreenMode, string][] = [
@@ -61,16 +61,18 @@ function ModeNote({ warning, children }: { warning?: boolean; children: ReactNod
   return <p className={warning ? 'error' : 'muted'}>{children}</p>
 }
 
-function Steps({ previous, next, labels, onMove }: {
+function Steps({ previous, next, labels, onMove, confirm }: {
   previous?: { id: number }
   next?: { id: number }
   labels: [string, string]
   onMove: (id: number) => Promise<boolean>
+  confirm?: boolean
 }) {
+  const Button = confirm ? ConfirmButton : StageButton
   return (
     <div className="steps">
-      <StageButton className="step" disabled={!previous} onClick={() => onMove(previous!.id)}>{labels[0]}</StageButton>
-      <StageButton className="step" disabled={!next} onClick={() => onMove(next!.id)}>{labels[1]}</StageButton>
+      <Button className="step" disabled={!previous} onClick={() => onMove(previous!.id)}>{labels[0]}</Button>
+      <Button className="step" disabled={!next} onClick={() => onMove(next!.id)}>{labels[1]}</Button>
     </div>
   )
 }
@@ -111,11 +113,11 @@ function QuestionControl() {
               {final.playing ? 'Ая зогсоох' : 'Ая явуулах'}
             </StageButton>
             {final.started ? (
-              <StageButton className="primary" disabled={final.revealed || !q.total} onClick={() => act('PATCH', '/admin/screen', { revealed: true })}>
+              <ConfirmButton key="reveal" className="primary" disabled={final.revealed || !q.total} onClick={() => act('PATCH', '/admin/screen', { revealed: true })}>
                 {final.revealed ? 'Ялагч гарсан' : 'Ялагчийг гаргах'}
-              </StageButton>
+              </ConfirmButton>
             ) : (
-              <StageButton className="primary" onClick={() => act('PATCH', '/admin/screen', { started: true })}>Эхлэх</StageButton>
+              <StageButton key="start" className="primary" onClick={() => act('PATCH', '/admin/screen', { started: true })}>Эхлэх</StageButton>
             )}
           </>
         ) : (
@@ -123,7 +125,7 @@ function QuestionControl() {
             {q.isOpen ? 'Санал хураалтыг хаах' : 'Санал хураалтыг нээх'}
           </StageButton>
         )}
-        <Steps previous={questions[index - 1]} next={questions[index + 1]} labels={[`Өмнөх ${noun}`, `Дараагийн ${noun}`]}
+        <Steps key={screen.mode} confirm={isFinal} previous={questions[index - 1]} next={questions[index + 1]} labels={[`Өмнөх ${noun}`, `Дараагийн ${noun}`]}
           onMove={(questionId) => act('PATCH', '/admin/screen', { questionId })} />
       </div>
     </>
@@ -164,9 +166,9 @@ function DrawControl() {
             <StageButton className="step" disabled={isSpinning || pool.length < 2} onClick={() => act('PUT', '/admin/draws/shuffle', { active: true })}>
               Дугааруудыг холих
             </StageButton>
-            <StageButton className="primary" disabled={isSpinning || !pool.length} onClick={() => act('POST', '/admin/draws')}>
+            <ConfirmButton className="primary" disabled={isSpinning || !pool.length} onClick={() => act('POST', '/admin/draws')}>
               {isSpinning ? 'Хүрд эргэж байна…' : 'Хүрд эргүүлэх'}
-            </StageButton>
+            </ConfirmButton>
           </>
         )}
       </div>

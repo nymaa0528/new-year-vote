@@ -20,6 +20,7 @@ type Phase =
 const awardOf = (q: Question) => q.title || q.text
 /** Санал тэнцвэл бүгд ялагч */
 const isWinner = (q: Question, result: Result) => result.votes === Math.max(...q.results.map((r) => r.votes))
+const winnersOf = (q: Question) => q.results.filter((r) => isWinner(q, r))
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, ms)
@@ -33,8 +34,6 @@ export function AwardCeremony({ state, sound }: { state: AdminState | null; soun
   const isStarted = Boolean(question && state?.final.started)
   const isMusicOn = Boolean(question && !isRevealed && state?.final.playing)
   const music = state?.music
-  const hasTrophyPhoto = useImageExists('/trophy.jpg')
-  const hasStatuette = useImageExists('/trophy-statuette.jpg')
 
   useEffect(() => {
     if (music !== undefined) sound?.load(music)
@@ -93,25 +92,14 @@ export function AwardCeremony({ state, sound }: { state: AdminState | null; soun
   const className = ['final',
     question && phase?.name === 'nominee' && 'dark',
     isRevealed && 'crowned',
-    hasTrophyPhoto && 'has-photo'].filter(Boolean).join(' ')
+    isRevealed && phase?.name === 'winner' && winnersOf(phase.question).length === 1 && 'solo'].filter(Boolean).join(' ')
   return (
     <section className={className}>
       <Trophy className="trophy" />
       <Fireworks active={Boolean(question) && phase?.name === 'winner' && phase.isLive} colors={GOLD} />
-      {phase && <PhaseView key={`${phase.name}:${phase.question.id}`} phase={phase} hasStatuette={hasStatuette} />}
+      {phase && <PhaseView key={`${phase.name}:${phase.question.id}`} phase={phase} />}
     </section>
   )
-}
-
-/** Файл байхгүй бол зурсан цом харагдана */
-function useImageExists(src: string) {
-  const [exists, setExists] = useState(false)
-  useEffect(() => {
-    const image = new Image()
-    image.onload = () => setExists(true)
-    image.src = src
-  }, [src])
-  return exists
 }
 
 function Picture({ result, className }: { result: Result; className: string }) {
@@ -120,7 +108,7 @@ function Picture({ result, className }: { result: Result; className: string }) {
     : <span className={`${className} initial`}>{[...result.text][0]}</span>
 }
 
-function PhaseView({ phase, hasStatuette }: { phase: Phase; hasStatuette: boolean }) {
+function PhaseView({ phase }: { phase: Phase }) {
   const { question } = phase
   if (phase.name === 'title') {
     return (
@@ -148,12 +136,12 @@ function PhaseView({ phase, hasStatuette }: { phase: Phase; hasStatuette: boolea
       </div>
     )
   }
-  if (phase.name === 'board') return <NomineeBoard {...phase} hasStatuette={hasStatuette} />
+  if (phase.name === 'board') return <NomineeBoard {...phase} />
 
-  const winners = question.results.filter((r) => isWinner(question, r))
+  const winners = winnersOf(question)
   return (
     <div className={phase.isLive ? 'final-content crowned live' : 'final-content crowned'}>
-      <div className={['laureate-layer', winners.length === 1 && 'solo-winner', phase.isLive && 'wipe'].filter(Boolean).join(' ')}>
+      <div className={phase.isLive ? 'laureate-layer wipe' : 'laureate-layer'}>
         <ul className="laureates" style={{ '--n': winners.length } as CSSProperties}>
           {winners.map((result) => (
             <li key={result.text}><div className="frame"><Picture result={result} className="whole" /></div><h2>{result.text}</h2></li>
@@ -179,7 +167,7 @@ function rowsOf<T>(items: T[]) {
   return rows
 }
 
-function NomineeBoard({ question, isInstant, isPicked, hasStatuette }: Extract<Phase, { name: 'board' }> & { hasStatuette: boolean }) {
+function NomineeBoard({ question, isInstant, isPicked }: Extract<Phase, { name: 'board' }>) {
   const rows = rowsOf(question.results.map((result, index) => ({ result, index })))
   const size = { '--rows': rows.length, '--cols': Math.max(1, ...rows.map((row) => row.length)) } as CSSProperties
   return (
@@ -197,7 +185,7 @@ function NomineeBoard({ question, isInstant, isPicked, hasStatuette }: Extract<P
         ))}
       </div>
       <aside className="award-mark">
-        {hasStatuette ? <img className="mark photo" src="/trophy-statuette.jpg" alt="" /> : <Trophy className="mark" />}
+        <Trophy className="mark" />
         <h1>{awardOf(question)}</h1>
       </aside>
     </div>
