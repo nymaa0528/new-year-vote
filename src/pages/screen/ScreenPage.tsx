@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Fireworks } from '../../components/Fireworks'
+import { FullscreenButton } from '../../components/FullscreenButton'
 import { Page } from '../../components/Page'
 import { WreathCount } from '../../components/Wreath'
 import { api, statusOf } from '../../lib/api'
@@ -44,7 +45,7 @@ export default function ScreenPage() {
   const mode = state?.screen.mode
   useEffect(() => () => sound?.hush(), [sound, mode])
 
-  // Аль ч даралт дууг нээнэ, тэр дундаа “Бүтэн дэлгэц болгох”
+  // Аль ч даралт дууг нээнэ, тэр дундаа “Бүтэн дэлгэц”
   useEffect(() => {
     const unlock = () => void sound?.unlock()
     for (const type of ['pointerdown', 'keydown']) addEventListener(type, unlock)
@@ -96,7 +97,7 @@ export default function ScreenPage() {
       <QuizNight step={state?.screen.quizStep} />
       <SecretAgents state={state} sound={sound} />
       <TitleScreen mode={state?.screen.mode} />
-      {!isPreview && <button className="fullscreen" onClick={toggleFullscreen}>Бүтэн дэлгэц болгох</button>}
+      {!isPreview && <FullscreenButton />}
     </Page>
   )
 }

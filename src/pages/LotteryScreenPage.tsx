@@ -1,4 +1,5 @@
 import { Fireworks } from '../components/Fireworks'
+import { FullscreenButton } from '../components/FullscreenButton'
 import { Page } from '../components/Page'
 import { WreathCount } from '../components/Wreath'
 import { statusOf } from '../lib/api'
@@ -32,7 +33,7 @@ export default function LotteryScreenPage() {
           </div>
         </section>
       </main>
-      <button className="fullscreen" onClick={toggleFullscreen}>Бүтэн дэлгэц болгох</button>
+      <FullscreenButton />
     </Page>
   )
 }

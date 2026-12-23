@@ -38,12 +38,14 @@
 .slides .greeting img { position: static; width: min(24vw, 46vh); height: auto; }
 .slides .greeting h1 { font-size: clamp(2.4rem, 7vw, 9rem); font-weight: 750; }
 .fullscreen {
-  position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); padding: 11px 20px; border: 0; border-radius: 999px;
-  background: var(--brand); color: var(--ink); font-weight: 600;
+  position: fixed; z-index: 5; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 10px;
+  min-height: 44px; padding: 8px 12px 8px 14px; border: 1px solid #ffffff40; border-radius: var(--radius-md); background: #0a1d35d9; color: #fff; font-weight: 600; transition: opacity .3s, background .15s;
 }
+.fullscreen kbd { padding: 1px 7px; border: 1px solid #ffffff59; border-radius: 5px; font: 600 .8rem var(--font-body); }
+.fullscreen[data-idle]:not(:focus-visible) { opacity: 0; pointer-events: none; }
+@media (hover: hover) { .fullscreen:hover { background: #1b4a75; } }
 :root:fullscreen .fullscreen { display: none; }
 :root:fullscreen [data-mode=images] { cursor: none; }
-[data-mode=vote] .fullscreen { right: auto; left: 20px; }
 /* Artist, Party: 16:9 бичлэг дэлгэцийг бүтэн дүүргэнэ, илүү хэсэг нь тайрагдана */
 .slides .backdrop { position: absolute; z-index: 1; left: 50%; top: 50%; width: max(100vw, 177.78vh); height: max(100vh, 56.25vw); translate: -50% -50%; border: 0; object-fit: cover; background: #000; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .slides, .slides figure { transition: none; } }
