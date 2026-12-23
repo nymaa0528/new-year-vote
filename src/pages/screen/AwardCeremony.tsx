@@ -84,7 +84,10 @@ export function AwardCeremony({ state, sound }: { state: AdminState | null; soun
     if (isRevealed) revealWinners(q)
     else if (isStarted) presentNominees(q)
     else setPhase({ name: 'title', question: q })
-    return () => controller.abort()
+    return () => {
+      controller.abort()
+      sound?.hush()
+    }
   }, [key, isRevealed, isStarted, sound])
 
   const className = ['final',

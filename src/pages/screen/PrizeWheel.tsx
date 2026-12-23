@@ -107,6 +107,7 @@ export function PrizeWheel({ draw, sound, onAction }: { draw?: Draw; sound: Soun
     const isFirst = !shownKey.current
     shownKey.current = key
     cancelAnimationFrame(spinFrame.current)
+    if (!isFirst) sound?.hush()
     setIsCelebrating(false)
     setSegments(current ? current.segments : draw.pool)
     if (!current) return setSide(draw.shuffling ? { name: 'shuffling' } : { name: 'intro', poolSize: draw.pool.length })

@@ -39,6 +39,9 @@ export default function ScreenPage() {
     seenTests.current = tests
   }, [sound, tests])
 
+  const mode = state?.screen.mode
+  useEffect(() => () => sound?.hush(), [sound, mode])
+
   // Аль ч даралт дууг нээнэ, тэр дундаа “Бүтэн дэлгэц болгох”
   useEffect(() => {
     const unlock = () => void sound?.unlock()
