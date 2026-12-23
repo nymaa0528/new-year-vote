@@ -1,9 +1,13 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import type { AdminState, ScreenMode } from '../../lib/types'
+import { BACKDROPS } from '../screen/Backdrop'
+import { TITLE_SCREENS } from '../screen/TitleScreen'
 import { StageButton, TextButton, useAdmin } from './actions'
 
+// Үдэшлэгийн хөтөлбөрийн дарааллаар
 const MODES: [ScreenMode, string][] = [
-  ['images', 'Зураг'], ['vote', 'Санал хураалт'], ['final', 'Эцсийн дүн'], ['draw', 'Азтан'], ['dub', 'Дуб'],
+  ['images', 'Зураг'], ['game1', 'Game 1'], ['vote', 'Санал хураалт'], ['dub', 'Game 2'],
+  ['game3', 'Game 3'], ['final', 'Шагнал'], ['hero', 'Hero'], ['draw', 'Азтан'],
 ]
 
 export function ControlTab() {
@@ -18,7 +22,11 @@ export function ControlTab() {
             <button key={id} type="button" aria-pressed={id === mode} onClick={() => act('PATCH', '/admin/screen', { mode: id })}>{label}</button>
           ))}
         </div>
-        {mode === 'draw' ? <DrawControl /> : mode === 'dub' ? <DubControl /> : <QuestionControl />}
+        {mode === 'images' ? <ImagesControl />
+          : mode === 'draw' ? <DrawControl />
+          : mode === 'dub' ? <DubControl />
+          : mode === 'game1' || mode === 'game3' || mode === 'hero' ? <ModeNote>Тайзан дээр “{TITLE_SCREENS[mode]}” гэж томоор харагдаж байна.</ModeNote>
+          : <QuestionControl />}
         <SoundControl />
       </div>
       <div>
@@ -26,6 +34,26 @@ export function ControlTab() {
         <a href="/screen" target="_blank">Тайзны дэлгэцийг нээх</a>
       </div>
     </section>
+  )
+}
+
+/** Зураг: зөвхөн тайзны дэлгэцэн дээр юу гарахыг сонгоно */
+function ImagesControl() {
+  const { state: { screen, images }, act } = useAdmin()
+  const notes = {
+    slides: images.length ? `Дэлгэц дээр ${images.length} зураг ээлжлэн гарч байна.` : 'Зураг оруулаагүй тул шинэ жилийн мэндчилгээ гарч байна.',
+    artist: 'Artist дуулах үеийн тайзны гэрлийн бичлэг гарч байна.',
+    party: 'Party-ийн тайзны гэрлийн бичлэг гарч байна.',
+  }
+  return (
+    <>
+      <ModeNote>{notes[screen.backdrop]}</ModeNote>
+      <div className="modes backdrops">
+        {BACKDROPS.map(({ id, label }) => (
+          <button key={id} type="button" aria-pressed={id === screen.backdrop} onClick={() => act('PATCH', '/admin/screen', { backdrop: id })}>{label}</button>
+        ))}
+      </div>
+    </>
   )
 }
 
@@ -47,15 +75,14 @@ function Steps({ previous, next, labels, onMove }: {
   )
 }
 
-function questionNote({ questions, images, screen, final }: AdminState, q?: AdminState['questions'][number]) {
-  if (screen.mode === 'images') {
-    return { text: images.length ? `Дэлгэц дээр ${images.length} зураг гарч байна.` : 'Зураг оруулаагүй тул шинэ жилийн мэндчилгээ гарч байна.' }
-  }
+function questionNote({ questions, screen, final }: AdminState, q?: AdminState['questions'][number]) {
   if (!questions.length || !q) return { text: 'Асуулт алга. “Асуулт” хэсэгт нэмнэ үү.' }
   if (screen.mode === 'final') {
     if (!q.total) return { text: 'Энэ асуултад санал ирээгүй тул ялагч алга.', warning: true }
     if (final.revealed) return { text: 'Ялагч дэлгэц дээр гарсан.' }
-    return { text: final.playing ? 'Шагналын нэр гарсан, ая тоглож байна.' : 'Шагналын нэр гарсан.' }
+    const music = final.playing ? ', ая тоглож байна' : ''
+    if (!final.started) return { text: `Шагналын нэр дэлгэц дээр гарсан${music}. “Эхлэх” дарахад нэр дэвшигчид танилцуулагдана.` }
+    return { text: `Нэр дэвшигчдийг танилцуулж байна${music}.` }
   }
   if (!q.isOpen) return { text: 'Энэ асуулт хаалттай тул зочид санал өгч чадахгүй.', warning: true }
   return { text: 'Зочид санал өгч байна.' }
@@ -70,7 +97,7 @@ function QuestionControl() {
   if (!q) return <ModeNote warning={note.warning}>{note.text}</ModeNote>
 
   const index = questions.indexOf(q)
-  const prefix = isFinal ? 'Шагнал' : screen.mode === 'images' ? 'Дараа нь гарах асуулт' : 'Асуулт'
+  const prefix = isFinal ? 'Шагнал' : 'Асуулт'
   const noun = isFinal ? 'шагнал' : 'асуулт'
   return (
     <>
@@ -83,9 +110,13 @@ function QuestionControl() {
             <StageButton className="step" disabled={final.revealed} onClick={() => act('PATCH', '/admin/screen', { playing: !final.playing })}>
               {final.playing ? 'Ая зогсоох' : 'Ая явуулах'}
             </StageButton>
-            <StageButton className="primary" disabled={final.revealed || !q.total} onClick={() => act('PATCH', '/admin/screen', { revealed: true })}>
-              {final.revealed ? 'Ялагч гарсан' : 'Ялагчийг гаргах'}
-            </StageButton>
+            {final.started ? (
+              <StageButton className="primary" disabled={final.revealed || !q.total} onClick={() => act('PATCH', '/admin/screen', { revealed: true })}>
+                {final.revealed ? 'Ялагч гарсан' : 'Ялагчийг гаргах'}
+              </StageButton>
+            ) : (
+              <StageButton className="primary" onClick={() => act('PATCH', '/admin/screen', { started: true })}>Эхлэх</StageButton>
+            )}
           </>
         ) : (
           <StageButton className="primary" onClick={() => act('PATCH', `/admin/questions/${q.id}`, { isOpen: !q.isOpen })}>

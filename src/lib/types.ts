@@ -39,7 +39,8 @@ export type Dub = {
   run: number
 }
 
-export type ScreenMode = 'images' | 'vote' | 'final' | 'draw' | 'dub'
+export type Backdrop = 'slides' | 'artist' | 'party'
+export type ScreenMode = 'images' | 'game1' | 'vote' | 'dub' | 'game3' | 'final' | 'hero' | 'draw'
 
 export type AdminState = {
   url: string
@@ -49,10 +50,10 @@ export type AdminState = {
   questions: Question[]
   voters: { id: number; name: string; answered: number }[]
   images: { id: number; url: string }[]
-  screen: { mode: ScreenMode; questionId: number | null }
+  screen: { mode: ScreenMode; questionId: number | null; backdrop: Backdrop }
   draw: Draw
   dub: Dub
-  final: { questionId: number | null; revealed: boolean; playing: boolean }
+  final: { questionId: number | null; started: boolean; revealed: boolean; playing: boolean }
   music: string
   sound: { volume: number; tests: number; stage: 'ready' | 'locked' | 'closed' }
 }

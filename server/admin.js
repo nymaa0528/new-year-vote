@@ -7,8 +7,9 @@ import { dubState } from './media.js'
 import { RESULT_QUERIES, findQuestion, insertOptions, optionsOf, parseQuestion, questionsWithResults } from './questions.js'
 import { HttpError, lanAddress } from './util.js'
 
-const SCREEN_MODES = ['images', 'vote', 'final', 'draw', 'dub']
+const SCREEN_MODES = ['images', 'game1', 'vote', 'dub', 'game3', 'final', 'hero', 'draw']
 const SPIN_MS = 13000 // тайзны хүрд эргэх хугацаа
+const BACKDROPS = ['slides', 'artist', 'party'] // “Зураг” хэсэгт тайзан дээр гарах зүйл
 const STAGE_TIMEOUT_MS = 10_000
 const STAGE_SAVE_MS = 4000 // тайзны дэлгэц секунд тутам асуудаг тул төлөвийг нь бүр бичихгүй
 
@@ -113,11 +114,16 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
       questions,
       voters,
       images: images.map((i) => ({ id: i.id, url: `/images/${i.file}` })),
-      screen: { mode: screenMode(setting), questionId: selected('screen_question') },
+      screen: {
+        mode: screenMode(setting),
+        questionId: selected('screen_question'),
+        backdrop: BACKDROPS.includes(setting('screen_backdrop')) ? setting('screen_backdrop') : 'slides',
+      },
       draw: drawState(members, draws, setting),
       dub: dubState(videos, setting),
       final: {
         questionId: selected('final_question'),
+        started: setting('final_started') === '1',
         revealed: setting('final_revealed') === '1',
         playing: setting('final_playing') === '1',
       },
@@ -131,8 +137,9 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
   })
 
   router.patch('/screen', async (req, res) => {
-    const { mode, questionId, revealed, playing } = req.body ?? {}
+    const { mode, questionId, started, revealed, playing, backdrop } = req.body ?? {}
     if (mode !== undefined && !SCREEN_MODES.includes(mode)) throw new HttpError(400, 'Дэлгэцийн горим буруу байна.')
+    if (backdrop !== undefined && !BACKDROPS.includes(backdrop)) throw new HttpError(400, 'Дэлгэцийн төрөл буруу байна.')
 
     await db.transaction(async (tx) => {
       const [settingRows, questions] = await tx.read(['SELECT * FROM settings'], ['SELECT id FROM questions ORDER BY id'])
@@ -152,16 +159,18 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
       if (after === 'final') {
         if (!question) throw new HttpError(409, 'Эхлээд асуултаа нэмнэ үү.')
         if (before !== 'final' || questionId !== undefined) {
-          // Шагнал бүр аягүй, ялагчаа нууж эхэлнэ. Ялагч өөрчлөгдөхгүйн тулд саналыг нь хаана.
-          changes.push(['final_revealed', ''], ['final_playing', ''])
+          // Шагнал бүр эхлээд нэрээ харуулж, аягүй, ялагчаа нууж эхэлнэ. Ялагч өөрчлөгдөхгүйн тулд саналыг нь хаана.
+          changes.push(['final_started', ''], ['final_revealed', ''], ['final_playing', ''])
           await tx.run('UPDATE questions SET is_open = 0 WHERE id = ?', question.id)
         } else if (revealed) {
           if (!(await tx.get('SELECT 1 FROM answers WHERE question_id = ? LIMIT 1', question.id))) {
             throw new HttpError(409, 'Энэ асуултад санал ирээгүй тул ялагч алга.')
           }
-          changes.push(['final_revealed', '1'], ['final_playing', ''])
-        } else if (playing !== undefined) changes.push(['final_playing', playing ? '1' : ''])
+          changes.push(['final_started', '1'], ['final_revealed', '1'], ['final_playing', ''])
+        } else if (started) changes.push(['final_started', '1'])
+        else if (playing !== undefined) changes.push(['final_playing', playing ? '1' : ''])
       }
+      if (backdrop !== undefined) changes.push(['screen_backdrop', backdrop])
       if (before !== after) changes.push(['dub_playing', ''])
       changes.push(['screen_mode', after])
       await tx.writeAll(...changes.map(([key, value]) => [SAVE_SETTING, key, value]))

@@ -7,8 +7,10 @@ import { isFullscreenKey, toggleFullscreen, useAdminState, useKeydown, useTitle 
 import { getSound } from '../../lib/sound'
 import type { AdminState } from '../../lib/types'
 import { AwardCeremony } from './AwardCeremony'
+import { BackdropVideo } from './Backdrop'
 import { DubPlayer } from './DubPlayer'
 import { PrizeWheel } from './PrizeWheel'
+import { TitleScreen } from './TitleScreen'
 
 const SLIDE_MS = 10_000
 const isPreview = self !== top // удирдлагын жижиг харагдацад дуу, товч хэрэггүй
@@ -73,6 +75,8 @@ export default function ScreenPage() {
               <figure key={id} className={i === slides.index ? 'on' : ''}><img className="blur" src={url} alt="" /><img src={url} alt="" /></figure>
             ))
           : <figure className="greeting on"><img src="/logo-light.png" alt="Nasha Tech" /><h1>Шинэ жилийн мэнд хүргэе</h1></figure>)}
+        {/* Өөр хэсэгт шилжихэд бичлэг нуугдаад зогсохгүй тул бүр хасна: Game 2-ын бичлэгт сүлжээ, процессор үлдээнэ */}
+        {state?.screen.mode === 'images' && <BackdropVideo backdrop={state.screen.backdrop} isPreview={isPreview} />}
       </div>
       <AwardCeremony state={state} sound={sound} />
       <PrizeWheel draw={state?.draw} sound={sound} onAction={isPreview ? undefined : async (method, path, body) => {
@@ -81,6 +85,7 @@ export default function ScreenPage() {
         await refresh()
       }} />
       <DubPlayer state={state} isPreview={isPreview} />
+      <TitleScreen mode={state?.screen.mode} />
       {!isPreview && <button className="fullscreen" onClick={toggleFullscreen}>Бүтэн дэлгэц болгох</button>}
     </Page>
   )

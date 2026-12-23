@@ -12,6 +12,7 @@ const PICK_MS = 1600 // ялагчийн хүрээ гэрэлтээд бүтэ�
 const GOLD = ['#fff3c4', '#ffe08a', '#f0b93a', '#d9ad48', '#ffffff']
 
 type Phase =
+  | { name: 'title'; question: Question }
   | { name: 'nominee'; question: Question; index: number; hasPhoto: boolean }
   | { name: 'board'; question: Question; isInstant: boolean; isPicked: boolean }
   | { name: 'winner'; question: Question; isLive: boolean }
@@ -29,6 +30,7 @@ export function AwardCeremony({ state, sound }: { state: AdminState | null; soun
   const [phase, setPhase] = useState<Phase | null>(null)
   const question = state?.screen.mode === 'final' ? state.questions.find((q) => q.id === state.final.questionId) : undefined
   const isRevealed = Boolean(question && state?.final.revealed)
+  const isStarted = Boolean(question && state?.final.started)
   const isMusicOn = Boolean(question && !isRevealed && state?.final.playing)
   const music = state?.music
   const hasTrophyPhoto = useImageExists('/trophy.jpg')
@@ -43,7 +45,9 @@ export function AwardCeremony({ state, sound }: { state: AdminState | null; soun
     return () => sound?.stop()
   }, [sound, isMusicOn])
 
-  const key = question ? `${question.id}:${isRevealed}` : ''
+  // Шагналын нэр → (“Эхлэх”) нэр дэвшигчид → (“Ялагчийг гаргах”) ялагч
+  const stage = isRevealed ? 'revealed' : isStarted ? 'started' : 'title'
+  const key = question ? `${question.id}:${stage}` : ''
   const previousKey = useRef('')
   const latestQuestion = useRef(question)
   useEffect(() => {
@@ -52,7 +56,7 @@ export function AwardCeremony({ state, sound }: { state: AdminState | null; soun
   useEffect(() => {
     const q = latestQuestion.current
     // Нэр дэвшигчид дэлгэц дээр байхад ялагч гарвал тэднээс нь тодруулна
-    const isLive = Boolean(q) && previousKey.current === `${q!.id}:false` && isRevealed
+    const isLive = Boolean(q) && previousKey.current === `${q!.id}:started` && isRevealed
     previousKey.current = key
     if (!q) return
     const controller = new AbortController()
@@ -78,9 +82,10 @@ export function AwardCeremony({ state, sound }: { state: AdminState | null; soun
       setPhase({ name: 'winner', question: q, isLive })
     }
     if (isRevealed) revealWinners(q)
-    else presentNominees(q)
+    else if (isStarted) presentNominees(q)
+    else setPhase({ name: 'title', question: q })
     return () => controller.abort()
-  }, [key, isRevealed, sound])
+  }, [key, isRevealed, isStarted, sound])
 
   const className = ['final',
     question && phase?.name === 'nominee' && 'dark',
@@ -114,6 +119,14 @@ function Picture({ result, className }: { result: Result; className: string }) {
 
 function PhaseView({ phase, hasStatuette }: { phase: Phase; hasStatuette: boolean }) {
   const { question } = phase
+  if (phase.name === 'title') {
+    return (
+      <div className="final-content award-title">
+        <p>Номинаци</p>
+        <h1>{awardOf(question)}</h1>
+      </div>
+    )
+  }
   if (phase.name === 'nominee') {
     const result = question.results[phase.index]
     return (

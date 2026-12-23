@@ -112,8 +112,13 @@ test('тайзны дэлгэцийг удирдлагаас солино', asyn
   assert.equal((await screen()).mode, 'images')
   const { id } = (await admin('POST', '/admin/questions', { text: 'Дэлгэцийн асуулт?' })).body
   await admin('PATCH', '/admin/screen', { mode: 'vote', questionId: id })
-  assert.deepEqual(await screen(), { mode: 'vote', questionId: id })
+  assert.deepEqual(await screen(), { mode: 'vote', questionId: id, backdrop: 'slides' })
   assert.equal((await admin('PATCH', '/admin/screen', { mode: 'buruu' })).status, 400)
+  // “Зураг” хэсэгт тайзан дээр зураг, Artist, Party-ийн аль нь гарахыг сонгоно
+  await admin('PATCH', '/admin/screen', { mode: 'images', backdrop: 'artist' })
+  assert.deepEqual(await screen(), { mode: 'images', questionId: id, backdrop: 'artist' })
+  assert.equal((await admin('PATCH', '/admin/screen', { backdrop: 'disco' })).status, 400)
+  await admin('PATCH', '/admin/screen', { backdrop: 'slides' })
   await admin('DELETE', `/admin/questions/${id}`)
   assert.notEqual((await screen()).questionId, id)
   assert.equal((await device()('PATCH', '/admin/screen', { mode: 'images' })).status, 401)
@@ -130,6 +135,15 @@ test('зөвхөн зураг хүлээж авч, устгахад файл н�
   assert.equal((await fetch(base.replace('/api', image.url))).status, 401)
   assert.equal((await admin('DELETE', `/admin/images/${id}`)).status, 200)
   assert.equal(readdirSync(imagesDir).length, 0)
+})
+
+test('тайзны дэлгэцийг хөтөлбөрийн бүх хэсэг рүү шилжүүлнэ', async () => {
+  const admin = await adminDevice()
+  for (const mode of ['images', 'game1', 'vote', 'dub', 'game3', 'hero', 'draw']) {
+    assert.equal((await admin('PATCH', '/admin/screen', { mode })).status, 200)
+    assert.equal((await admin('GET', '/admin/state')).body.screen.mode, mode)
+  }
+  assert.equal((await admin('PATCH', '/admin/screen', { mode: 'game4' })).status, 400)
 })
 
 test('эцсийн дүнг шагнал бүрээр, ялагчийг нь нууж эхэлж гаргана', async () => {
@@ -150,9 +164,15 @@ test('эцсийн дүнг шагнал бүрээр, ялагчийг нь н�
 
   await admin('PATCH', '/admin/screen', { mode: 'final' })
   let s = await state()
-  assert.deepEqual(s.final, { questionId: first, revealed: false, playing: false })
+  assert.deepEqual(s.final, { questionId: first, started: false, revealed: false, playing: false })
   assert.equal(s.questions[0].isOpen, false)
   assert.deepEqual(s.questions[0].results, [{ text: 'Бат', image, team: null, votes: 1 }, { text: 'Дорж', image: null, team: null, votes: 0 }])
+
+  // Эхлээд шагналын нэр гарна, “Эхлэх” дарахад нэр дэвшигчид танилцуулагдана
+  await admin('PATCH', '/admin/screen', { started: true })
+  assert.equal((await state()).final.started, true)
+  await admin('PATCH', '/admin/screen', { mode: 'final' }) // давхар дарахад эхнээс нь эхлэхгүй
+  assert.equal((await state()).final.started, true)
 
   // Аяыг тусдаа товчоор явуулж, зогсооно. Ялагч гарахад өөрөө зогсоно.
   await admin('PATCH', '/admin/screen', { playing: true })
@@ -166,7 +186,8 @@ test('эцсийн дүнг шагнал бүрээр, ялагчийг нь н�
   assert.equal((await state()).final.revealed, true)
 
   await admin('PATCH', '/admin/screen', { questionId: second })
-  assert.deepEqual((await state()).final, { questionId: second, revealed: false, playing: false })
+  // Дараагийн шагнал дахин нэрээсээ эхэлнэ
+  assert.deepEqual((await state()).final, { questionId: second, started: false, revealed: false, playing: false })
   assert.equal((await admin('PATCH', '/admin/screen', { revealed: true })).status, 409) // санал ирээгүй
 
   // Санал орсон ч шагналын нэр, зургийг сольж болно. Хуучин зураг нь устана.
