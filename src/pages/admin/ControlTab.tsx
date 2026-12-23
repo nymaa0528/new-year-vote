@@ -221,28 +221,45 @@ function DrawControl() {
   )
 }
 
+/** Game 2: баг бүрийн сонгосон карт илчлэгдэнэ → бүгд сонгосны дараа бичлэгүүдийг дурын дарааллаар тоглуулна */
 function DubControl() {
   const { state, act } = useAdmin()
-  const { videos, videoId, playing, muted } = state.dub
+  const { videos, videoId, view, revealed, started, played, playing, muted } = state.dub
   const index = videos.findIndex((v) => v.id === videoId)
   const video = videos[index]
   const patch = (body: object) => act('PATCH', '/admin/dub', body)
+  if (!video) return <ModeNote warning>Бичлэг алга. “Медиа” хэсэгт нэмнэ үү.</ModeNote>
   return (
     <>
-      <ModeNote warning={!video}>
-        {!video ? 'Бичлэг алга. “Медиа” хэсэгт нэмнэ үү.'
-          : !playing ? 'Бичлэг зогссон.' : muted ? 'Бичлэг эх дуугүй тоглож байна.' : 'Бичлэг эх дуутайгаа тоглож байна.'}
+      <ModeNote>
+        {view === 'video' ? (!playing ? 'Бичлэг зогссон.' : muted ? 'Бичлэг эх дуугүй тоглож байна.' : 'Бичлэг эх дуутайгаа тоглож байна.')
+          : started ? 'Тайзан дээр гарсан багийн картыг дарахад бичлэг нь шууд тоглоно.'
+          : `Багийн сонгосон дугаарыг дарахад карт нь эргэнэ, бичлэг тоглохгүй. ${revealed.length}/${videos.length} карт илэрсэн.`}
       </ModeNote>
-      {video && (
+      {view === 'video' ? (
         <div className="current">
-          <p className="muted">Бичлэг {index + 1}/{videos.length}</p>
+          <p className="muted">Карт {index + 1}/{videos.length}</p>
           <h2>{video.name}</h2>
           <StageButton className="step" onClick={() => patch({ restart: true })}>Эхнээс нь тоглуулах</StageButton>
           <StageButton className="primary" onClick={() => patch({ playing: !playing })}>{playing ? 'Түр зогсоох' : 'Тоглуулах'}</StageButton>
-          {videos.length > 1 && (
-            <Steps previous={videos[index - 1]} next={videos[index + 1]} labels={['Өмнөх бичлэг', 'Дараагийн бичлэг']} onMove={(id) => patch({ videoId: id })} />
-          )}
+          <StageButton className="step" onClick={() => patch({ menu: true })}>Картууд руу буцах</StageButton>
         </div>
+      ) : (
+        <>
+          <div className="modes dub-picks">
+            {videos.map(({ id, name }, i) => {
+              const isRevealed = revealed.includes(id)
+              const status = played.includes(id) ? ' (тоглосон)' : isRevealed && !started ? ' (сонгосон)' : ''
+              return (
+                <StageButton key={id} disabled={isRevealed && !started} onClick={() => patch(isRevealed ? { videoId: id } : { reveal: id })}>
+                  {i + 1}. {name}{status}
+                </StageButton>
+              )
+            })}
+          </div>
+          {!started && <StageButton className="primary" disabled={!revealed.length} onClick={() => patch({ start: true })}>Сонголт дууссан, дубаа эхлүүлэх</StageButton>}
+          {revealed.length > 0 && <ConfirmButton className="step" onClick={() => patch({ reset: true })}>Бүх картыг дахин нуух</ConfirmButton>}
+        </>
       )}
       <Check checked={muted} onChange={(value) => patch({ muted: value })}>Бичлэгийн эх дууг хаах</Check>
     </>

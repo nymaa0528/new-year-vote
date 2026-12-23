@@ -71,3 +71,24 @@ export function useKeydown(handler: (event: KeyboardEvent) => void) {
 }
 
 export const isFullscreenKey = (event: KeyboardEvent) => event.code === 'KeyF' && !event.metaKey && !event.ctrlKey
+
+const IDLE_MS = 3000
+
+/** Хулгана хэсэг хугацаанд хөдлөөгүй эсэх */
+export function useIdle() {
+  const [isIdle, setIsIdle] = useState(false)
+  useEffect(() => {
+    let timer = setTimeout(() => setIsIdle(true), IDLE_MS)
+    const wake = () => {
+      setIsIdle(false)
+      clearTimeout(timer)
+      timer = setTimeout(() => setIsIdle(true), IDLE_MS)
+    }
+    for (const type of ['pointermove', 'pointerdown']) addEventListener(type, wake)
+    return () => {
+      clearTimeout(timer)
+      for (const type of ['pointermove', 'pointerdown']) removeEventListener(type, wake)
+    }
+  }, [])
+  return isIdle
+}

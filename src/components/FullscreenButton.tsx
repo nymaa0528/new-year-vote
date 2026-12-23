@@ -1,24 +1,8 @@
-import { useEffect, useState } from 'react'
-import { toggleFullscreen } from '../lib/hooks'
-
-const IDLE_MS = 3000
+import { toggleFullscreen, useIdle } from '../lib/hooks'
 
 /** Хулгана хөдлөхөд л гарч ирнэ: тайзан дээрх агуулгыг халхлахгүй */
 export function FullscreenButton() {
-  const [isIdle, setIsIdle] = useState(false)
-  useEffect(() => {
-    let timer = setTimeout(() => setIsIdle(true), IDLE_MS)
-    const wake = () => {
-      setIsIdle(false)
-      clearTimeout(timer)
-      timer = setTimeout(() => setIsIdle(true), IDLE_MS)
-    }
-    for (const type of ['pointermove', 'pointerdown']) addEventListener(type, wake)
-    return () => {
-      clearTimeout(timer)
-      for (const type of ['pointermove', 'pointerdown']) removeEventListener(type, wake)
-    }
-  }, [])
+  const isIdle = useIdle()
   return (
     <button type="button" className="fullscreen" data-idle={isIdle || undefined} aria-keyshortcuts="F" onClick={toggleFullscreen}>
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

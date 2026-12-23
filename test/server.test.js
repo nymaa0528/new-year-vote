@@ -626,15 +626,38 @@ test('дубын бичлэг оруулж, тоглуулж, устгана', a
   const playing = await dub()
   assert.deepEqual([playing.playing, playing.muted, playing.run], [true, false, initial.run + 1])
 
-  // Өөр бичлэг сонгох, өөр горим руу шилжихэд зогсоно
+  assert.equal(playing.view, 'video')
+
+  // Карт сонгоход бичлэг нь шууд эхнээсээ тоглоно, өөр горим руу шилжихэд зогсоно
   await admin('PATCH', '/admin/dub', { videoId: second })
-  assert.deepEqual([(await dub()).videoId, (await dub()).playing], [second, false])
-  await admin('PATCH', '/admin/dub', { playing: true })
+  const picked = await dub()
+  assert.deepEqual([picked.videoId, picked.view, picked.playing, picked.run], [second, 'video', true, playing.run + 1])
   await admin('PATCH', '/admin/screen', { mode: 'images' })
   assert.equal((await dub()).playing, false)
 
+  // Карт нэг нэгээрээ илчлэгдэхэд юу ч тоглохгүй, дахин нуух хүртэл илэрхий үлдэнэ
+  const stage = async () => {
+    const { view, revealed, started, played, playing } = await dub()
+    return [view, revealed, started, played, playing]
+  }
+  await admin('PATCH', '/admin/screen', { mode: 'dub' })
+  await admin('PATCH', '/admin/dub', { reset: true })
+  assert.deepEqual(await stage(), ['menu', [], false, [], false])
+  await admin('PATCH', '/admin/dub', { reveal: second })
+  assert.deepEqual(await stage(), ['menu', [second], false, [], false])
+  await admin('PATCH', '/admin/dub', { reveal: first })
+  await admin('PATCH', '/admin/dub', { start: true })
+  assert.deepEqual(await stage(), ['menu', [second, first], true, [], false])
+  assert.equal((await admin('PATCH', '/admin/dub', { reveal: 9999 })).status, 404)
+  await admin('PATCH', '/admin/dub', { videoId: second })
+  await admin('PATCH', '/admin/dub', { menu: true })
+  assert.deepEqual(await stage(), ['menu', [second, first], true, [second], false])
+  await admin('PATCH', '/admin/dub', { playing: true })
+  await admin('DELETE', `/admin/videos/${second}`)
+  assert.equal((await dub()).view, 'menu')
+
   assert.equal((await admin('PATCH', '/admin/dub', { videoId: 9999 })).status, 404)
-  for (const id of [first, second]) assert.equal((await admin('DELETE', `/admin/videos/${id}`)).status, 200)
+  assert.equal((await admin('DELETE', `/admin/videos/${first}`)).status, 200)
   assert.equal((await dub()).videoId, null)
   assert.equal(readdirSync(imagesDir).length, filesBefore)
 })

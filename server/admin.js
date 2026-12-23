@@ -186,7 +186,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
       }
       if (backdrop !== undefined) changes.push(['screen_backdrop', backdrop])
       if (quizStep !== undefined) changes.push(['quiz_step', String(quizStep)])
-      if (before !== after) changes.push(['dub_playing', ''])
+      if (before !== after) changes.push(['dub_playing', ''], ['dub_view', 'menu'])
       changes.push(['screen_mode', after])
       await tx.writeAll(...changes.map(([key, value]) => [SAVE_SETTING, key, value]))
     })

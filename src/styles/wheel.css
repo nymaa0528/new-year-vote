@@ -44,13 +44,4 @@
 .draw-error { min-height: 1.4em; padding: .6vh 1.6vw; border-radius: var(--radius-md); background: #6d1322; color: var(--night-danger); font-size: max(1.3vw, 1rem); font-weight: 600; }
 .draw-error:empty { visibility: hidden; }
 .draw-shuffle { border: .3vh solid var(--gold-rim); background: #0a1d35c9; color: var(--snow); }
-:root:fullscreen [data-mode=dub] { cursor: none; }
 @media (prefers-reduced-motion: reduce) { .draw, .draw * { transition: none; animation: none !important; } }
-
-/* ---------- Дуб ---------- */
-.dub { position: fixed; inset: 0; display: grid; place-items: center; background: #000; color: #fff; opacity: 0; visibility: hidden; transition: opacity .9s, visibility .9s; }
-[data-mode=dub] .dub { opacity: 1; visibility: visible; }
-.dub video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-.dub-hint { position: absolute; top: 4vh; left: 50%; translate: -50%; padding: 14px 28px; border-radius: 999px; background: var(--gold); color: var(--ink); font-size: max(1.8vw, 1.1rem); font-weight: 650; }
-.dub h1 { max-width: 90vw; font-size: clamp(2.4rem, 7vw, 9rem); font-weight: 750; text-align: center; }
-@media (prefers-reduced-motion: reduce) { .dub { transition: none; } }

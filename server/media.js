@@ -60,7 +60,7 @@ export function mediaRoutes(db, storage) {
       const video = videos.find((v) => v.id === id)
       if (!video) throw new HttpError(404, 'Бичлэг олдсонгүй.')
       const dub = dubState(videos, settingsFrom(settingRows))
-      await tx.writeAll(['DELETE FROM videos WHERE id = ?', id], ...(dub.videoId === id ? [[SAVE_SETTING, 'dub_playing', '']] : []))
+      await tx.writeAll(['DELETE FROM videos WHERE id = ?', id], ...(dub.videoId === id ? [[SAVE_SETTING, 'dub_playing', ''], [SAVE_SETTING, 'dub_view', 'menu']] : []))
       return video.file
     })
     await storage.remove([file])
@@ -68,17 +68,24 @@ export function mediaRoutes(db, storage) {
   })
 
   router.patch('/dub', async (req, res) => {
-    const { videoId, playing, muted, restart } = req.body ?? {}
+    const { videoId, playing, muted, restart, reveal, start, menu, reset } = req.body ?? {}
     await db.transaction(async (tx) => {
       const [videos, settingRows] = await tx.read(['SELECT * FROM videos ORDER BY id'], ['SELECT * FROM settings'])
-      const { run } = dubState(videos, settingsFrom(settingRows))
+      const { run, revealed, played } = dubState(videos, settingsFrom(settingRows))
       if (!videos.length && (playing || restart)) throw new HttpError(409, 'Эхлээд бичлэг оруулна уу.')
-      if (videoId !== undefined && !videos.some((v) => v.id === videoId)) throw new HttpError(404, 'Бичлэг олдсонгүй.')
+      if ([videoId, reveal].some((id) => id !== undefined && !videos.some((v) => v.id === id))) throw new HttpError(404, 'Бичлэг олдсонгүй.')
       const changes = []
       if (muted !== undefined) changes.push(['dub_muted', muted ? '1' : ''])
-      if (videoId !== undefined) changes.push(['dub_video', String(videoId)], ['dub_playing', ''])
+      if (videoId !== undefined) {
+        changes.push(['dub_video', String(videoId)], ['dub_played', JSON.stringify([...new Set([...played, videoId])])])
+      }
       if (playing !== undefined) changes.push(['dub_playing', playing ? '1' : ''])
-      if (restart) changes.push(['dub_run', String(run + 1)], ['dub_playing', '1'])
+      if (videoId !== undefined || restart) changes.push(['dub_run', String(run + 1)], ['dub_playing', '1'])
+      if (playing || restart || videoId !== undefined) changes.push(['dub_view', 'video'])
+      if (reveal !== undefined) changes.push(['dub_cards', JSON.stringify([...new Set([...revealed, reveal])])])
+      if (start) changes.push(['dub_started', '1'])
+      if (menu || reset) changes.push(['dub_view', 'menu'], ['dub_playing', ''])
+      if (reset) changes.push(['dub_cards', '[]'], ['dub_played', '[]'], ['dub_started', ''])
       await tx.writeAll(...changes.map(([key, value]) => [SAVE_SETTING, key, value]))
     })
     res.json({ ok: true })
@@ -92,6 +99,10 @@ export function dubState(videos, setting) {
   return {
     videos: videos.map((v) => ({ id: v.id, name: v.name, url: `/images/${v.file}` })),
     videoId: selected?.id ?? null,
+    view: selected ? setting('dub_view', 'menu') : 'menu',
+    revealed: JSON.parse(setting('dub_cards', '[]')),
+    started: setting('dub_started') === '1', // багууд сонгож дууссан: илэрсэн картыг дарахад тоглоно
+    played: JSON.parse(setting('dub_played', '[]')),
     playing: setting('dub_playing') === '1',
     muted: setting('dub_muted', '1') === '1',
     run: Number(setting('dub_run', '0')), // өсөх бүрд тайзны дэлгэц бичлэгийг эхнээс нь тоглуулна

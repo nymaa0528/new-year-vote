@@ -36,6 +36,10 @@ export type Agent = { id: number; name: string; table: number | null; points: nu
 export type Dub = {
   videos: { id: number; name: string; url: string }[]
   videoId: number | null
+  view: 'menu' | 'video'
+  revealed: number[]
+  started: boolean
+  played: number[]
   playing: boolean
   muted: boolean
   run: number

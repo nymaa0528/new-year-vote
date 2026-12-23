@@ -9,6 +9,7 @@ import { getSound } from '../../lib/sound'
 import type { AdminState } from '../../lib/types'
 import { AwardCeremony } from './AwardCeremony'
 import { BackdropVideo } from './Backdrop'
+import { DubMenu } from './DubMenu'
 import { DubPlayer } from './DubPlayer'
 import { PrizeWheel } from './PrizeWheel'
 import { QuizNight } from './QuizNight'
@@ -71,6 +72,11 @@ export default function ScreenPage() {
     if (isFullscreenKey(event)) toggleFullscreen()
   })
 
+  const dubAction = isPreview ? undefined : async (body: object) => {
+    await api('PATCH', '/admin/dub', body)
+    await refresh()
+  }
+
   return (
     <Page className="screen" mode={state?.screen.mode}>
       <VotePanel state={state} />
@@ -93,7 +99,8 @@ export default function ScreenPage() {
           await refresh()
         }
       }} />
-      <DubPlayer state={state} isPreview={isPreview} />
+      <DubPlayer state={state} isPreview={isPreview} onAction={dubAction} />
+      <DubMenu dub={state?.dub} isOn={state?.screen.mode === 'dub'} onAction={dubAction} />
       <QuizNight step={state?.screen.quizStep} />
       <SecretAgents state={state} sound={sound} />
       <TitleScreen mode={state?.screen.mode} />

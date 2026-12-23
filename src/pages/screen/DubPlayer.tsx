@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../lib/api'
+import { useIdle } from '../../lib/hooks'
 import type { AdminState } from '../../lib/types'
 
 /** Бичлэгийг эх дуугүй тоглуулж, хүмүүс микрофоноор дуу оруулна */
-export function DubPlayer({ state, isPreview }: { state: AdminState | null; isPreview: boolean }) {
+export function DubPlayer({ state, isPreview, onAction }: { state: AdminState | null; isPreview: boolean; onAction?: (body: object) => Promise<void> }) {
   const player = useRef<HTMLVideoElement>(null)
   const isPlaying = useRef(false)
   const lastRun = useRef<number | null>(null)
@@ -81,6 +82,21 @@ export function DubPlayer({ state, isPreview }: { state: AdminState | null; isPr
       <h1 hidden={Boolean(url)}>Дуб удахгүй эхэлнэ</h1>
       {isBroken && <h1>Энэ бичлэгийг хөтөч тоглуулж чадахгүй байна. H.264 MP4 болгож хөрвүүлнэ үү.</h1>}
       {needsClick && !isPreview && !dub?.muted && <p className="dub-hint">Дуу гаргахын тулд дэлгэц дээр нэг дарна уу</p>}
+      {onAction && state?.screen.mode === 'dub' && dub?.view === 'video' && <DubControls isPlaying={dub.playing} onAction={onAction} />}
     </section>
+  )
+}
+
+/** Тоглож байхад зөвхөн хулгана хөдлөхөд, зогссон үед үргэлж харагдана */
+function DubControls({ isPlaying, onAction }: { isPlaying: boolean; onAction: (body: object) => Promise<void> }) {
+  const isIdle = useIdle()
+  // Сүлжээ түр тасарвал дэлгэц хэвээрээ үлдэнэ, дахин дарж болно
+  const act = (body: object) => void onAction(body).catch(() => {})
+  return (
+    <div className="dub-controls" data-idle={(isIdle && isPlaying) || undefined}>
+      <button type="button" onClick={() => act({ menu: true })}>Картууд руу буцах</button>
+      <button type="button" onClick={() => act({ playing: !isPlaying })}>{isPlaying ? 'Түр зогсоох' : 'Тоглуулах'}</button>
+      <button type="button" onClick={() => act({ restart: true })}>Эхнээс нь</button>
+    </div>
   )
 }

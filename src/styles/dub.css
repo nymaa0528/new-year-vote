@@ -1,0 +1,49 @@
+/* ---------- Дуб ---------- */
+.dub { position: fixed; inset: 0; display: grid; place-items: center; background: #000; color: #fff; opacity: 0; visibility: hidden; transition: opacity .9s, visibility .9s; }
+[data-mode=dub] .dub { opacity: 1; visibility: visible; }
+.dub video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.dub-hint { position: absolute; top: 4vh; left: 50%; translate: -50%; padding: 14px 28px; border-radius: 999px; background: var(--gold); color: var(--ink); font-size: max(1.8vw, 1.1rem); font-weight: 650; }
+.dub h1 { max-width: 90vw; font-size: clamp(2.4rem, 7vw, 9rem); font-weight: 750; text-align: center; }
+@media (prefers-reduced-motion: reduce) { .dub { transition: none; } }
+:root:fullscreen .dub:has(.dub-controls[data-idle]) { cursor: none; }
+.dub-controls { position: absolute; bottom: 4vh; left: 50%; display: flex; gap: 12px; translate: -50%; transition: opacity .3s; }
+.dub-controls[data-idle]:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
+.dub-controls button { min-height: 48px; padding: 10px 22px; border: 1px solid #ffffff59; border-radius: 999px; background: #0a1d35e6; color: #fff; font-size: max(1.2vw, 1rem); font-weight: 650; white-space: nowrap; }
+@media (hover: hover) { .dub-controls button:hover { background: #1b4a75; } }
+
+/* Нууц картууд: сонгосон карт эргэж, ард нь байгаа киноны зураг гарна */
+.dub-menu {
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 9vh 5vw 5vh; overflow: hidden; color: #fff;
+  background: url(/garland.svg) top center / 360px auto repeat-x, url(/scene-wide.svg) bottom center / cover no-repeat, var(--night);
+  opacity: 0; visibility: hidden; transition: opacity .4s, visibility .4s;
+}
+[data-mode=dub] .dub-menu.on { opacity: 1; visibility: visible; }
+.dub-pick { display: grid; justify-items: center; gap: 2.4vh; text-align: center; }
+.dub-eyebrow { color: var(--gold-bright); font-size: clamp(1rem, 1.8vw, 2.4rem); font-weight: 700; letter-spacing: .3em; text-transform: uppercase; }
+.dub-pick h1 { font-family: var(--font-display); font-size: clamp(2.6rem, 7vw, 9rem); font-weight: 800; line-height: 1; text-shadow: 0 1vh 4vh #0a1d35cc; }
+.dub-text { max-width: 70vw; color: var(--night-text-soft); font-size: clamp(1.1rem, 2vw, 2.6rem); line-height: 1.35; }
+.dub-pick > * { animation: dub-rise .8s cubic-bezier(.2, 1, .3, 1) both; }
+
+.dub-cards { --gap: 1.6vw; --w: min((88vw - (var(--cols) - 1) * var(--gap)) / var(--cols), (50vh / var(--rows) - var(--gap)) * 16 / 9); display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); width: calc(var(--cols) * var(--w) + (var(--cols) - 1) * var(--gap) + 1px); margin-top: 2vh; animation-delay: .15s; }
+.dub-card { position: relative; width: var(--w); aspect-ratio: 16 / 9; perspective: 160vw; }
+.dub-card button { width: 100%; height: 100%; padding: 0; border: 0; background: none; color: inherit; transition: transform .16s ease-out; }
+.dub-card button:disabled { opacity: 1; cursor: default; }
+.dub-card button:enabled:active { transform: scale(.97); }
+@media (hover: hover) and (pointer: fine) { .dub-card button:enabled:hover { transform: translateY(-.8vh); } }
+.dub-flip { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .9s cubic-bezier(.3, 0, .2, 1); }
+.revealed .dub-flip { transform: rotateY(180deg); }
+.dub-face { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; border: .4vh solid var(--gold-rim); border-radius: 1.8vh; backface-visibility: hidden; box-shadow: 0 1.4vh 3vh #0a1d3599; }
+.dub-secret { background: radial-gradient(circle at 34% 28%, #d8344d, #8f1228 75%); }
+.dub-secret b { font-family: var(--font-display); font-size: calc(var(--w) * .34); font-weight: 800; line-height: 1; text-shadow: 0 .6vh 1.6vh #0006; }
+.dub-film { background: #000; transform: rotateY(180deg); }
+.dub-card .dub-film video { width: 100%; height: 100%; object-fit: cover; }
+.dub-film i { position: absolute; top: 5%; left: 3%; display: grid; place-items: center; width: calc(var(--w) * .17); aspect-ratio: 1; border-radius: 50%; background: var(--gold); color: var(--ink); font: 800 calc(var(--w) * .1) / 1 var(--font-display); }
+.dub-film b { position: absolute; inset: auto 0 0; padding: 14% 5% 4%; background: linear-gradient(transparent, #000c 55%); font-size: calc(var(--w) * .08); font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.played .dub-film video { filter: grayscale(1) brightness(.45); }
+.played .dub-film i { background: #8fa3b3; }
+.dub-pick .primary { min-width: 16vw; margin-top: 1.5vh; padding: 1.6vh 3vw; border-radius: 999px; background: var(--brand); font-size: max(1.8vw, 1.1rem); font-weight: 700; }
+.dub-pick .primary:disabled { visibility: hidden; } /* байр нь үлдэж, гарчиг үсрэхгүй */
+.dub-error { position: absolute; bottom: 3vh; padding: .6vh 1.6vw; border-radius: var(--radius-md); background: #6d1322; color: var(--night-danger); font-size: max(1.3vw, 1rem); font-weight: 600; }
+
+@keyframes dub-rise { from { opacity: 0; transform: translateY(4vh); } }
+@media (prefers-reduced-motion: reduce) { .dub-menu, .dub-menu * { transition: none; animation: none !important; } }
