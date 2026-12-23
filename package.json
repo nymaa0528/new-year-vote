@@ -5,10 +5,10 @@
   "type": "module",
   "description": "Шинэ жилийн үдэшлэгийн QR санал хураалт",
   "scripts": {
-    "dev": "node index.js --dev",
+    "dev": "node --env-file-if-exists=.env index.js --dev",
     "build": "vite build",
     "prestart": "npm run build",
-    "start": "node index.js",
+    "start": "node --env-file-if-exists=.env index.js",
     "seed": "node --env-file-if-exists=.env.local scripts/seed.js",
     "typecheck": "tsc --noEmit",
     "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.js\""

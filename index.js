@@ -9,8 +9,9 @@ import { lanAddress } from './server/util.js'
 const root = fileURLToPath(new URL('.', import.meta.url))
 mkdirSync(join(root, 'data'), { recursive: true })
 
-// Алсын өгөгдлийн санд members.json-ийг зөвхөн `npm run seed` оруулна, эс бөгөөс /admin дээрх засварыг дарна
-const { app, password } = await createApp({ ...stores, ...(stores.dbUrl ? {} : seedFiles), ...access, port })
+// .env дотор Turso, Blob бичигдсэн байсан ч локал сервер үргэлж data хавтастай ажиллана
+const { dbPath, imagesDir } = stores
+const { app, password } = await createApp({ dbPath, imagesDir, ...seedFiles, ...access, port })
 
 // Тайзны арын бичлэгүүд (Artist, Party): том тул build-д хуулахгүй, эндээс шууд тоглуулна
 app.use('/backdrops', express.static(join(root, 'backdrops')))
