@@ -80,9 +80,12 @@ export default function ScreenPage() {
       </div>
       <AwardCeremony state={state} sound={sound} />
       <PrizeWheel draw={state?.draw} sound={sound} onAction={isPreview ? undefined : async (method, path, body) => {
-        // Сүлжээ түр тасарвал дэлгэц хэвээрээ үлдэнэ
-        await api(method, path, body).catch(() => {})
-        await refresh()
+        // Алдааг товчны доор харуулна, тэгсэн ч дэлгэцийг серверийн төлөвтэй тааруулна
+        try {
+          await api(method, path, body)
+        } finally {
+          await refresh()
+        }
       }} />
       <DubPlayer state={state} isPreview={isPreview} />
       <TitleScreen mode={state?.screen.mode} />

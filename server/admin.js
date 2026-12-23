@@ -281,7 +281,11 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
   })
 
   router.delete('/lottery/tickets', async (req, res) => {
-    await db.writeAll(['DELETE FROM draws'], ['DELETE FROM tickets'], ['DELETE FROM table_slots'])
+    await db.writeAll(
+      ['DELETE FROM draws'], ['DELETE FROM tickets'], ['DELETE FROM table_slots'],
+      // Холиж байхад устгавал хүрд гацахгүй, шинэ сугалаа эрэмбэтэй эхэлнэ
+      ["DELETE FROM settings WHERE key IN ('draw_shuffling', 'draw_order', 'draw_shuffled_at')"],
+    )
     res.json({ ok: true })
   })
 

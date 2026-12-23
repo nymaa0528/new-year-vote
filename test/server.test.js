@@ -407,6 +407,15 @@ test('холиход дугаарын дараалал солигдож, хол�
   assert.equal((await draw()).shuffled, true)
   await admin('PUT', '/admin/draws/shuffle', { active: false })
   assert.deepEqual((await draw()).pool.length, pool.length - 1)
+
+  // Холиж байхад бүх сугалааг устгавал хүрд гацахгүй, шинэ сугалаа эрэмбэтэй эхэлнэ
+  await admin('PUT', '/admin/draws/shuffle', { active: true })
+  await admin('DELETE', '/admin/lottery/tickets')
+  assert.equal((await draw()).shuffling, false)
+  for (const m of (await device()('GET', '/lottery')).body.members) await device()('POST', '/lottery', { memberId: m.id })
+  const fresh = (await draw()).pool
+  assert.deepEqual(fresh, [...fresh].sort((a, b) => a - b))
+  assert.equal((await admin('POST', '/admin/draws')).status, 201)
 })
 
 test('баг: нэрээ сонгож орно, өөрийн багийн хүнд санал өгөхгүй', async () => {

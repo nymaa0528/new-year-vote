@@ -1,5 +1,6 @@
-import { memo, useEffect, useRef, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Fireworks } from '../../components/Fireworks'
+import { messageOf } from '../../lib/api'
 import type { Sound } from '../../lib/sound'
 import type { Draw, Winner } from '../../lib/types'
 
@@ -179,7 +180,12 @@ export function PrizeWheel({ draw, sound, onAction }: { draw?: Draw; sound: Soun
 
 /** Дугаар бүр өнгөт хэсэгтэйгээ хамт нэг хэсэг, 0 градус нь дээд заагч. Холиход хэсэг бүхэлдээ шинэ байр руугаа гулсана. */
 const Segments = memo(function Segments({ numbers, winner }: { numbers: number[]; winner: number | null }) {
-  const angles = useRef(new Map<number, number>())
+  // Дэлгэцэнд гарсан өнцгүүд: render цэвэр байхын тулд зөвхөн гарсны дараа шинэчилнэ
+  const shown = useRef(new Map<number, number>())
+  const angles = new Map<number, number>()
+  useLayoutEffect(() => {
+    shown.current = angles
+  })
   const n = numbers.length
   const step = stepOf(numbers)
   const font = Math.min(70, Math.max(16, ((2 * Math.PI * 380) / Math.max(n, 1)) * 0.62))
@@ -190,13 +196,14 @@ const Segments = memo(function Segments({ numbers, winner }: { numbers: number[]
   return numbers.map((number, i) => {
     const [fill, ink] = colorAt(sorted.indexOf(number), n)
     // Шинэ байр руугаа ойрын замаар эргэнэ
-    const previous = angles.current.get(number) ?? i * step
+    const previous = shown.current.get(number) ?? i * step
     const angle = i * step + 360 * Math.round((previous - i * step) / 360)
-    angles.current.set(number, angle)
+    angles.set(number, angle)
     const moved = Math.abs(angle - previous) > 0.01
     return (
       <g key={number} className={number === winner ? 'segment win' : 'segment'} style={{ transform: `rotate(${angle}deg)` }}>
-        <g className={moved ? 'hop' : undefined}>
+        {/* Байр бүрт шинэ key: дараалан хөдөлсөн ч хөөрөх animation дахин эхэлнэ */}
+        <g key={angle} className={moved ? 'hop' : undefined}>
           {n === 1
             ? <circle cx="500" cy="500" r={RADIUS} fill={fill} />
             : <path d={`M500 500 L${x1} ${y1} A${RADIUS} ${RADIUS} 0 ${step > 180 ? 1 : 0} 1 ${x2} ${y2} Z`} fill={fill} />}
@@ -216,23 +223,35 @@ const Bulbs = memo(function Bulbs() {
 
 function DrawButtons({ shuffling, poolSize, onAction }: { shuffling: boolean; poolSize: number; onAction: Action }) {
   const [isBusy, setIsBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    if (!error) return
+    const timer = setTimeout(() => setError(''), 5000)
+    return () => clearTimeout(timer)
+  }, [error])
   async function press(method: string, path: string, body?: unknown) {
     setIsBusy(true)
-    await onAction(method, path, body)
+    setError('')
+    try {
+      await onAction(method, path, body)
+    } catch (e) {
+      // Жишээ нь удирдлагаас хольж эхэлсэн бол яагаад эргэхгүй байгааг тайзан дээр хэлнэ
+      setError(messageOf(e))
+    }
     setIsBusy(false)
   }
-  if (shuffling) {
-    return (
-      <div className="draw-buttons">
-        <button className="primary" disabled={isBusy} onClick={() => press('PUT', '/admin/draws/shuffle', { active: false })}>Зогсоох</button>
-      </div>
-    )
-  }
   return (
-    <div className="draw-buttons">
-      <button className="draw-shuffle" disabled={isBusy || poolSize < 2} onClick={() => press('PUT', '/admin/draws/shuffle', { active: true })}>Холих</button>
-      <button className="primary" disabled={isBusy || !poolSize} onClick={() => press('POST', '/admin/draws')}>Эргүүлэх</button>
-    </div>
+    <>
+      <div className="draw-buttons">
+        {shuffling
+          ? <button className="primary" disabled={isBusy} onClick={() => press('PUT', '/admin/draws/shuffle', { active: false })}>Зогсоох</button>
+          : <>
+              <button className="draw-shuffle" disabled={isBusy || poolSize < 2} onClick={() => press('PUT', '/admin/draws/shuffle', { active: true })}>Холих</button>
+              <button className="primary" disabled={isBusy || !poolSize} onClick={() => press('POST', '/admin/draws')}>Эргүүлэх</button>
+            </>}
+      </div>
+      <p className="draw-error" role="alert">{error}</p>
+    </>
   )
 }
 

@@ -41,6 +41,8 @@
 .draw-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4vw; margin-top: 1vh; animation: rise .5s both; }
 .draw-buttons button { min-width: 12vw; padding: 1.6vh 3vw; border-radius: 999px; font-size: max(1.8vw, 1.1rem); font-weight: 700; }
 .draw-buttons .primary { background: var(--brand); box-shadow: 0 1vh 3vh #0a1d3599; }
+.draw-error { min-height: 1.4em; padding: .6vh 1.6vw; border-radius: var(--radius-md); background: #6d1322; color: var(--night-danger); font-size: max(1.3vw, 1rem); font-weight: 600; }
+.draw-error:empty { visibility: hidden; }
 .draw-shuffle { border: .3vh solid var(--gold-rim); background: #0a1d35c9; color: var(--snow); }
 :root:fullscreen [data-mode=dub] { cursor: none; }
 @media (prefers-reduced-motion: reduce) { .draw, .draw * { transition: none; animation: none !important; } }
