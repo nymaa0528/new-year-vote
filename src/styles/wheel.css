@@ -9,6 +9,16 @@
 .wheel text { font-weight: 750; }
 .wheel .segment path, .wheel .segment circle { stroke: #ffe08a; stroke-width: 3; }
 .wheel .win path, .wheel .win circle { animation: win 1s ease-in-out infinite alternate; }
+/* Холих: хэсгүүд тойргийн дагуу гулсаж, хүрдээс бага зэрэг өргөгдөн шинэ байрандаа очно */
+.wheel .segment, .wheel .hop { transform-origin: 500px 500px; }
+.mixing .wheel .segment { transition: transform .62s cubic-bezier(.4, 0, .2, 1.15); }
+.mixing .wheel .hop { animation: hop .62s ease-out; }
+.mixing .wheel .hop path { filter: drop-shadow(0 0 10px #0009); }
+@keyframes hop { 45% { transform: scale(1.06); } }
+.shuffling .wheel { animation: jiggle .7s ease-in-out infinite; }
+@keyframes jiggle { 25% { rotate: -1.2deg; } 75% { rotate: 1.2deg; } }
+.shuffling .wheel .bulb { animation-duration: .36s; }
+.shuffling .wheel .bulb.odd { animation-delay: .18s; }
 @keyframes win { to { fill: var(--gold-bright); } }
 .wheel .bulb { fill: #fff6cc; animation: bulb 1.1s steps(1) infinite; }
 .wheel .bulb.odd { animation-delay: .55s; }
@@ -28,7 +38,11 @@
 .pop .draw-label { animation: title-in .7s both; }
 .pop .draw-number { animation: title-in 1s .15s cubic-bezier(.2, 1.4, .4, 1) both; }
 .pop h2, .pop .draw-table { animation: rise .8s .6s both; }
-:root:fullscreen :is([data-mode=draw], [data-mode=dub]) { cursor: none; }
+.draw-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.4vw; margin-top: 1vh; animation: rise .5s both; }
+.draw-buttons button { min-width: 12vw; padding: 1.6vh 3vw; border-radius: 999px; font-size: max(1.8vw, 1.1rem); font-weight: 700; }
+.draw-buttons .primary { background: var(--brand); box-shadow: 0 1vh 3vh #0a1d3599; }
+.draw-shuffle { border: .3vh solid var(--gold-rim); background: #0a1d35c9; color: var(--snow); }
+:root:fullscreen [data-mode=dub] { cursor: none; }
 @media (prefers-reduced-motion: reduce) { .draw, .draw * { transition: none; animation: none !important; } }
 
 /* ---------- Дуб ---------- */

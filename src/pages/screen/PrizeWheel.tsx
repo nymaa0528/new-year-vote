@@ -8,19 +8,34 @@ const SETTLE_MS = 400
 const CELEBRATE_MS = 9000
 const COLORS = [['#b01630', '#fff'], ['#f7b733', '#10263a'], ['#12304c', '#fff'], ['#1f7a4d', '#fff'], ['#f2f7fb', '#a91d32']]
 const RADIUS = 452
+const SHUFFLE_MS = 700 // хэсгүүд энэ хугацаа тутам бүгд байраа солино
+const SETTLE_SHUFFLE_MS = 1200
 
-type Side = { name: 'intro'; poolSize: number } | { name: 'spinning' } | { name: 'winner'; winner: Winner; isLive: boolean }
+type Action = (method: string, path: string, body?: unknown) => Promise<void>
+type Side = { name: 'intro'; poolSize: number } | { name: 'shuffling' } | { name: 'spinning' } | { name: 'winner'; winner: Winner; isLive: boolean }
 
 const stepOf = (segments: number[]) => 360 / Math.max(segments.length, 1)
+/** Fisher–Yates: бүх хэсгийг санамсаргүй шинэ байранд оруулна, дараалал бүр ижил магадлалтай */
+function shuffle(list: number[]) {
+  const next = [...list]
+  for (let i = next.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[next[i], next[j]] = [next[j], next[i]]
+  }
+  return next
+}
+// Сүүлийн хэсэг эхнийхтэйгээ ижил өнгөтэй хөршлөхгүй
+const colorAt = (i: number, n: number) => COLORS[i === n - 1 && n % COLORS.length === 1 ? 2 : i % COLORS.length]
 const point = (deg: number, radius: number) => {
   const a = ((deg - 90) * Math.PI) / 180
   return [500 + radius * Math.cos(a), 500 + radius * Math.sin(a)]
 }
 
-export function PrizeWheel({ draw, sound }: { draw?: Draw; sound: Sound | null }) {
+export function PrizeWheel({ draw, sound, onAction }: { draw?: Draw; sound: Sound | null; onAction?: Action }) {
   const [segments, setSegments] = useState<number[]>([])
   const [side, setSide] = useState<Side | null>(null)
   const [isCelebrating, setIsCelebrating] = useState(false)
+  const [isMixing, setIsMixing] = useState(false)
   const rotor = useRef<SVGGElement>(null)
   const pointer = useRef<SVGSVGElement>(null)
   const angle = useRef(0)
@@ -82,16 +97,18 @@ export function PrizeWheel({ draw, sound }: { draw?: Draw; sound: Sound | null }
   useEffect(() => {
     if (!draw) return
     // Хассан азтан дахин харагдахгүй: зөвхөн хамгийн сүүлийн шинэ тодруулгыг харуулна
-    const current = draw.current && draw.current.id >= newestDrawId.current ? draw.current : null
-    if (current) newestDrawId.current = current.id
-    const key = current ? `draw:${current.id}` : `pool:${draw.pool.join()}`
+    const latest = draw.current && draw.current.id >= newestDrawId.current ? draw.current : null
+    if (latest) newestDrawId.current = latest.id
+    // Азтан тодорсны дараа хольж эхэлбэл азтныг биш, хүрдийг харуулна
+    const current = draw.shuffled ? null : latest
+    const key = current ? `draw:${current.id}` : `pool:${draw.pool.join()}:${draw.shuffling}`
     if (key === shownKey.current) return
     const isFirst = !shownKey.current
     shownKey.current = key
     cancelAnimationFrame(spinFrame.current)
     setIsCelebrating(false)
     setSegments(current ? current.segments : draw.pool)
-    if (!current) return setSide({ name: 'intro', poolSize: draw.pool.length })
+    if (!current) return setSide(draw.shuffling ? { name: 'shuffling' } : { name: 'intro', poolSize: draw.pool.length })
     // Хуудсыг дахин ачаалсан бол эргүүлэхгүй, азтан дээр шууд зогсооно
     if (!isFirst && current.ageMs < draw.spinMs) return spin(current, draw.spinMs - current.ageMs)
     setAngle(-current.segments.indexOf(current.number) * stepOf(current.segments))
@@ -99,6 +116,24 @@ export function PrizeWheel({ draw, sound }: { draw?: Draw; sound: Sound | null }
   }, [draw])
 
   useEffect(() => () => cancelAnimationFrame(spinFrame.current), [])
+
+  // Холиж байх үед дугаарууд байраа сольсоор байна. Зогсоход серверийн сонгосон дараалал руу гулсаж очно.
+  const isShuffling = side?.name === 'shuffling'
+  useEffect(() => {
+    if (!isShuffling) return
+    setIsMixing(true)
+    const timer = setInterval(() => {
+      setSegments(shuffle)
+      sound?.tick()
+    }, SHUFFLE_MS)
+    return () => clearInterval(timer)
+  }, [isShuffling, sound])
+  useEffect(() => {
+    if (isShuffling || !isMixing) return
+    const timer = setTimeout(() => setIsMixing(false), SETTLE_SHUFFLE_MS)
+    return () => clearTimeout(timer)
+  }, [isShuffling, isMixing])
+
   useEffect(() => {
     if (!isCelebrating) return
     const timer = setTimeout(() => setIsCelebrating(false), CELEBRATE_MS)
@@ -108,7 +143,7 @@ export function PrizeWheel({ draw, sound }: { draw?: Draw; sound: Sound | null }
   return (
     <section className="draw">
       <Fireworks active={isCelebrating} />
-      <div className="draw-wheel">
+      <div className={`draw-wheel${isMixing ? ' mixing' : ''}${isShuffling ? ' shuffling' : ''}`}>
         <svg ref={pointer} className="pointer" viewBox="0 0 100 130" aria-hidden="true">
           <defs><linearGradient id="pointer-gold" x1="0" x2="1"><stop offset="0" stopColor="#b97f17" /><stop offset=".45" stopColor="#ffe08a" /><stop offset="1" stopColor="#c98d1e" /></linearGradient></defs>
           <path d="M50 128 L14 44 A40 40 0 1 1 86 44 Z" fill="url(#pointer-gold)" stroke="#7a5208" strokeWidth="3" />
@@ -122,34 +157,51 @@ export function PrizeWheel({ draw, sound }: { draw?: Draw; sound: Sound | null }
           <circle cx="500" cy="500" r="500" fill="url(#rim)" />
           <circle cx="500" cy="500" r="462" fill="#5c0c1a" />
           {/* transform-ийг React биш setAngle кадр бүрт өөрчилнө */}
-          <g ref={rotor} className="rotor"><Segments numbers={segments} winner={side?.name === 'winner' ? side.winner.number : null} /></g>
+          <g ref={rotor} className="rotor">
+            <Segments numbers={segments} winner={side?.name === 'winner' ? side.winner.number : null} />
+          </g>
           <circle cx="500" cy="500" r={RADIUS} fill="url(#shine)" pointerEvents="none" />
           <Bulbs />
           <circle cx="500" cy="500" r="104" fill="#f2f7fb" stroke="#e6b43c" strokeWidth="14" />
           <image href="/logo-mark.png" x="432" y="432" width="136" height="136" />
         </svg>
       </div>
-      <div className="draw-side">{side && <SideView side={side} />}</div>
+      <div className="draw-side">
+        {side && <SideView side={side} />}
+        {/* Тайзан дээрээс холиж, эргүүлнэ. Эргэж байхад болон азтныг тодруулж байхад товч гарахгүй. */}
+        {onAction && draw && side && side.name !== 'spinning' && !isCelebrating && (
+          <DrawButtons shuffling={draw.shuffling} poolSize={draw.pool.length} onAction={onAction} />
+        )}
+      </div>
     </section>
   )
 }
 
-/** Дугаар бүр нэг хэсэг, 0 градус нь дээд заагч */
+/** Дугаар бүр өнгөт хэсэгтэйгээ хамт нэг хэсэг, 0 градус нь дээд заагч. Холиход хэсэг бүхэлдээ шинэ байр руугаа гулсана. */
 const Segments = memo(function Segments({ numbers, winner }: { numbers: number[]; winner: number | null }) {
+  const angles = useRef(new Map<number, number>())
   const n = numbers.length
   const step = stepOf(numbers)
   const font = Math.min(70, Math.max(16, ((2 * Math.PI * 380) / Math.max(n, 1)) * 0.62))
   const [x1, y1] = point(-step / 2, RADIUS)
   const [x2, y2] = point(step / 2, RADIUS)
+  // Өнгө дугаартаа хадгалагдана: холиход хэсэг өнгөтэйгээ хамт явна
+  const sorted = [...numbers].sort((a, b) => a - b)
   return numbers.map((number, i) => {
-    // Сүүлийн хэсэг эхнийхтэйгээ ижил өнгөтэй хөршлөхгүй
-    const [fill, ink] = COLORS[i === n - 1 && n % COLORS.length === 1 ? 2 : i % COLORS.length]
+    const [fill, ink] = colorAt(sorted.indexOf(number), n)
+    // Шинэ байр руугаа ойрын замаар эргэнэ
+    const previous = angles.current.get(number) ?? i * step
+    const angle = i * step + 360 * Math.round((previous - i * step) / 360)
+    angles.current.set(number, angle)
+    const moved = Math.abs(angle - previous) > 0.01
     return (
-      <g key={number} className={number === winner ? 'segment win' : 'segment'} transform={`rotate(${i * step} 500 500)`}>
-        {n === 1
-          ? <circle cx="500" cy="500" r={RADIUS} fill={fill} />
-          : <path d={`M500 500 L${x1} ${y1} A${RADIUS} ${RADIUS} 0 ${step > 180 ? 1 : 0} 1 ${x2} ${y2} Z`} fill={fill} />}
-        <text x="500" y={500 - RADIUS + 24 + font * 0.8} fill={ink} fontSize={font} textAnchor="middle">{number}</text>
+      <g key={number} className={number === winner ? 'segment win' : 'segment'} style={{ transform: `rotate(${angle}deg)` }}>
+        <g className={moved ? 'hop' : undefined}>
+          {n === 1
+            ? <circle cx="500" cy="500" r={RADIUS} fill={fill} />
+            : <path d={`M500 500 L${x1} ${y1} A${RADIUS} ${RADIUS} 0 ${step > 180 ? 1 : 0} 1 ${x2} ${y2} Z`} fill={fill} />}
+          <text x="500" y={500 - RADIUS + 24 + font * 0.8} fill={ink} fontSize={font} textAnchor="middle">{number}</text>
+        </g>
       </g>
     )
   })
@@ -161,6 +213,28 @@ const Bulbs = memo(function Bulbs() {
     return <circle key={i} className={i % 2 ? 'bulb odd' : 'bulb'} cx={x} cy={y} r="9" />
   })
 })
+
+function DrawButtons({ shuffling, poolSize, onAction }: { shuffling: boolean; poolSize: number; onAction: Action }) {
+  const [isBusy, setIsBusy] = useState(false)
+  async function press(method: string, path: string, body?: unknown) {
+    setIsBusy(true)
+    await onAction(method, path, body)
+    setIsBusy(false)
+  }
+  if (shuffling) {
+    return (
+      <div className="draw-buttons">
+        <button className="primary" disabled={isBusy} onClick={() => press('PUT', '/admin/draws/shuffle', { active: false })}>Зогсоох</button>
+      </div>
+    )
+  }
+  return (
+    <div className="draw-buttons">
+      <button className="draw-shuffle" disabled={isBusy || poolSize < 2} onClick={() => press('PUT', '/admin/draws/shuffle', { active: true })}>Холих</button>
+      <button className="primary" disabled={isBusy || !poolSize} onClick={() => press('POST', '/admin/draws')}>Эргүүлэх</button>
+    </div>
+  )
+}
 
 function SideView({ side }: { side: Side }) {
   if (side.name === 'winner') {
@@ -175,6 +249,7 @@ function SideView({ side }: { side: Side }) {
     )
   }
   const note = side.name === 'spinning' ? 'Хүрд эргэж байна…'
+    : side.name === 'shuffling' ? 'Дугаарууд холилдож байна…'
     : side.poolSize ? `Хүрдэн дээр ${side.poolSize} дугаар байна` : 'Сугалаа авсан хүн алга'
   return <><h1>Сугалааны азтан</h1><p className="draw-note">{note}</p></>
 }

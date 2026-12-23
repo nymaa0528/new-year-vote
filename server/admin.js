@@ -15,10 +15,23 @@ const STAGE_SAVE_MS = 4000 // тайзны дэлгэц секунд тутам 
 const screenMode = (setting) => (SCREEN_MODES.includes(setting('screen_mode')) ? setting('screen_mode') : 'images')
 const removesWinners = (setting) => setting('draw_remove', '1') === '1'
 
-/** Хүрдэн дээрх хүмүүс: сугалаа авсан, тохиргооноос хамаарч өмнө тодорсон хүнгүй */
+const isShuffling = (setting) => setting('draw_shuffling') === '1'
+
+/** Хүрдэн дээрх хүмүүс: сугалаа авсан, тохиргооноос хамаарч өмнө тодорсон хүнгүй. Хольсон бол хольсон дарааллаар. */
 function drawPool(tickets, draws, setting) {
   const drawn = new Set(removesWinners(setting) ? draws.map((d) => d.number) : [])
-  return tickets.filter((t) => t.number && !drawn.has(t.number)).sort((a, b) => a.number - b.number)
+  const order = JSON.parse(setting('draw_order', '[]'))
+  const rank = (number) => (order.includes(number) ? order.indexOf(number) : order.length + number)
+  return tickets.filter((t) => t.number && !drawn.has(t.number)).sort((a, b) => rank(a.number) - rank(b.number))
+}
+
+function shuffled(items) {
+  const list = [...items]
+  for (let i = list.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1)
+    ;[list[i], list[j]] = [list[j], list[i]]
+  }
+  return list
 }
 
 function drawState(tickets, draws, setting) {
@@ -26,6 +39,9 @@ function drawState(tickets, draws, setting) {
   return {
     spinMs: SPIN_MS,
     removeWinners: removesWinners(setting),
+    shuffling: isShuffling(setting),
+    // Сүүлийн азтнаас хойш хольсон бол тайзан дээр азтныг биш, хүрдийг харуулна
+    shuffled: Boolean(latest) && Number(setting('draw_shuffled_at', '0')) > latest.created_at,
     pool: drawPool(tickets, draws, setting).map((t) => t.number),
     current: latest && {
       id: latest.id,
@@ -271,7 +287,9 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
       )
       const latest = draws.at(-1)
       if (latest && Date.now() - latest.created_at < SPIN_MS) throw new HttpError(409, 'Хүрд эргэж байна. Зогстол хүлээнэ үү.')
-      const pool = drawPool(tickets, draws, settingsFrom(settingRows))
+      const setting = settingsFrom(settingRows)
+      if (isShuffling(setting)) throw new HttpError(409, 'Дугаарууд холилдож байна. Эхлээд зогсооно уу.')
+      const pool = drawPool(tickets, draws, setting)
       if (!pool.length) throw new HttpError(409, 'Тодруулах дугаар үлдээгүй байна.')
       const picked = pool[randomInt(pool.length)]
       await tx.writeAll(
@@ -282,6 +300,32 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
       return picked.number
     })
     res.status(201).json({ number })
+  })
+
+  // Холиж эхлэхэд тайзан дээр дугаарууд байраа сольж эхэлнэ, зогсооход эцсийн дарааллыг серверт сонгоно
+  router.put('/draws/shuffle', async (req, res) => {
+    const active = Boolean(req.body?.active)
+    await db.transaction(async (tx) => {
+      const [settingRows, draws, tickets] = await tx.read(
+        ['SELECT * FROM settings'],
+        ['SELECT * FROM draws ORDER BY id'],
+        ['SELECT t.number FROM tickets t'],
+      )
+      const latest = draws.at(-1)
+      if (latest && Date.now() - latest.created_at < SPIN_MS) throw new HttpError(409, 'Хүрд эргэж байна. Зогстол хүлээнэ үү.')
+      const setting = settingsFrom(settingRows)
+      if (active) {
+        await tx.writeAll(
+          [SAVE_SETTING, 'draw_shuffling', '1'],
+          [SAVE_SETTING, 'draw_shuffled_at', String(Date.now())],
+          [SAVE_SETTING, 'screen_mode', 'draw'],
+        )
+      } else if (isShuffling(setting)) {
+        const order = shuffled(drawPool(tickets, draws, setting).map((t) => t.number))
+        await tx.writeAll([SAVE_SETTING, 'draw_shuffling', ''], [SAVE_SETTING, 'draw_order', JSON.stringify(order)])
+      }
+    })
+    res.json({ ok: true })
   })
 
   router.patch('/draws', async (req, res) => {

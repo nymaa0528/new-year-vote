@@ -75,7 +75,11 @@ export default function ScreenPage() {
           : <figure className="greeting on"><img src="/logo-light.png" alt="Nasha Tech" /><h1>Шинэ жилийн мэнд хүргэе</h1></figure>)}
       </div>
       <AwardCeremony state={state} sound={sound} />
-      <PrizeWheel draw={state?.draw} sound={sound} />
+      <PrizeWheel draw={state?.draw} sound={sound} onAction={isPreview ? undefined : async (method, path, body) => {
+        // Сүлжээ түр тасарвал дэлгэц хэвээрээ үлдэнэ
+        await api(method, path, body).catch(() => {})
+        await refresh()
+      }} />
       <DubPlayer state={state} isPreview={isPreview} />
       {!isPreview && <button className="fullscreen" onClick={toggleFullscreen}>Бүтэн дэлгэц болгох</button>}
     </Page>

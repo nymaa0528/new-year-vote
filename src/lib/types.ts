@@ -24,6 +24,8 @@ export type Winner = { id: number; number: number; name: string; table: number }
 export type Draw = {
   spinMs: number
   removeWinners: boolean
+  shuffling: boolean
+  shuffled: boolean
   pool: number[]
   current?: Winner & { segments: number[]; ageMs: number }
   winners: Winner[]

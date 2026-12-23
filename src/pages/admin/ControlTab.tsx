@@ -102,7 +102,7 @@ function QuestionControl() {
 /** Азтан тодруулах: хүрд эргэж дуусах хүртэл дахин эргүүлэхгүй */
 function DrawControl() {
   const { state, act, refresh } = useAdmin()
-  const { pool, current, spinMs, removeWinners, winners } = state.draw
+  const { pool, current, spinMs, removeWinners, winners, shuffling } = state.draw
   const isSpinning = Boolean(current && current.ageMs < spinMs)
   const spinId = isSpinning ? current!.id : null
   const remainingMs = useRef(0)
@@ -125,9 +125,19 @@ function DrawControl() {
       <div className="current">
         <p className="muted">{isSpinning ? 'Хүрд эргэж байна' : current ? 'Сүүлд тодорсон азтан' : 'Азтан хараахан тодроогүй'}</p>
         <h2>{current && !isSpinning && `${current.number}, ${current.name}, ${current.table}-р ширээ`}</h2>
-        <StageButton className="primary" disabled={isSpinning || !pool.length} onClick={() => act('POST', '/admin/draws')}>
-          {isSpinning ? 'Хүрд эргэж байна…' : 'Хүрд эргүүлэх'}
-        </StageButton>
+        {/* Холиж байх үед эргүүлэх товч гарахгүй: эхлээд зогсооно */}
+        {shuffling ? (
+          <StageButton className="primary" onClick={() => act('PUT', '/admin/draws/shuffle', { active: false })}>Холихыг зогсоох</StageButton>
+        ) : (
+          <>
+            <StageButton className="step" disabled={isSpinning || pool.length < 2} onClick={() => act('PUT', '/admin/draws/shuffle', { active: true })}>
+              Дугааруудыг холих
+            </StageButton>
+            <StageButton className="primary" disabled={isSpinning || !pool.length} onClick={() => act('POST', '/admin/draws')}>
+              {isSpinning ? 'Хүрд эргэж байна…' : 'Хүрд эргүүлэх'}
+            </StageButton>
+          </>
+        )}
       </div>
       <Check checked={removeWinners} onChange={(value) => act('PATCH', '/admin/draws', { removeWinners: value })}>Тодорсон хүнийг хүрдээс хасах</Check>
     </>

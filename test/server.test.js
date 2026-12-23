@@ -341,6 +341,53 @@ test('хүрдээр азтан тодруулахад нэг хүн хоёр у
   assert.equal((await draw()).removeWinners, true)
 })
 
+test('холиход дугаарын дараалал солигдож, холиж байх үед эргүүлэхгүй', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() })
+  const admin = await adminDevice()
+  await admin('DELETE', '/admin/lottery/tickets')
+  await admin('PUT', '/admin/lottery', {
+    tables: 2, imposterText: 'Нууц', greeting: 'Мэнд',
+    members: Array.from({ length: 12 }, (_, i) => ({ name: `Холих ${i + 1}`, table: 1 })),
+  })
+  for (const m of (await device()('GET', '/lottery')).body.members) await device()('POST', '/lottery', { memberId: m.id })
+  const draw = async () => (await admin('GET', '/admin/state')).body.draw
+  const before = await draw()
+  assert.deepEqual(before.pool, [...before.pool].sort((a, b) => a - b))
+  assert.equal(before.shuffling, false)
+
+  assert.equal((await admin('PUT', '/admin/draws/shuffle', { active: true })).status, 200)
+  assert.equal((await draw()).shuffling, true)
+  assert.equal((await admin('GET', '/admin/state')).body.screen.mode, 'draw')
+  assert.equal((await admin('POST', '/admin/draws')).status, 409)
+
+  // Зогсооход ижил дугаарууд санамсаргүй дараалалд орно
+  const orders = new Set()
+  for (let i = 0; i < 3; i++) {
+    await admin('PUT', '/admin/draws/shuffle', { active: true })
+    await admin('PUT', '/admin/draws/shuffle', { active: false })
+    const { pool, shuffling } = await draw()
+    assert.equal(shuffling, false)
+    assert.deepEqual([...pool].sort((a, b) => a - b), before.pool)
+    orders.add(pool.join())
+  }
+  assert.ok(orders.size > 1 || ![...orders].includes(before.pool.join()))
+
+  // Хүрд хольсон дарааллаараа эргэнэ
+  const { pool } = await draw()
+  const spin = await admin('POST', '/admin/draws')
+  assert.equal(spin.status, 201)
+  const after = await draw()
+  assert.deepEqual(after.current.segments, pool)
+  assert.equal(after.shuffled, false)
+  // Эргэж байх үед холихгүй
+  assert.equal((await admin('PUT', '/admin/draws/shuffle', { active: true })).status, 409)
+  t.mock.timers.tick(after.spinMs)
+  await admin('PUT', '/admin/draws/shuffle', { active: true })
+  assert.equal((await draw()).shuffled, true)
+  await admin('PUT', '/admin/draws/shuffle', { active: false })
+  assert.deepEqual((await draw()).pool.length, pool.length - 1)
+})
+
 test('баг: нэрээ сонгож орно, өөрийн багийн хүнд санал өгөхгүй', async () => {
   const admin = await adminDevice()
   await admin('DELETE', '/admin/lottery/tickets')
