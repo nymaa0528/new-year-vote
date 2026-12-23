@@ -1,5 +1,6 @@
 import { type FormEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useConfirmPerson } from '../components/ConfirmPerson'
+import { GuestHome } from '../components/GuestHome'
 import { NamePicker } from '../components/NamePicker'
 import { Page } from '../components/Page'
 import { ApiError, api, messageOf, statusOf } from '../lib/api'
@@ -49,7 +50,7 @@ export function VotePage() {
           {!state ? error && <p className="error">{error}</p>
             : state.name === null ? <JoinView members={state.members} {...formProps} />
             : state.pending.length ? <QuestionView name={state.name} question={state.pending[0]} {...formProps} />
-            : <DoneView name={state.name} answered={state.answered} />}
+            : <GuestHome name={state.name} answered={state.answered} />}
         </div>
       </main>
     </Page>
@@ -117,7 +118,7 @@ function JoinView({ members, ...form }: FormProps & { members: PersonChoice[] })
 function QuestionView({ name, question, ...form }: FormProps & { name: string; question: PendingQuestion }) {
   return (
     <>
-      <p className="who">{name}</p>
+      <p className="voter-name">{name}</p>
       <h1>{question.text}</h1>
       <GuestForm {...form} button="Санал өгөх" onSubmit={(data) => api('POST', '/vote', {
         questionId: question.id,
@@ -137,19 +138,6 @@ function QuestionView({ name, question, ...form }: FormProps & { name: string; q
           </fieldset>
         ) : <label className="field">Таны хариулт<textarea name="text" rows={3} maxLength={200} /></label>}
       </GuestForm>
-    </>
-  )
-}
-
-function DoneView({ name, answered }: { name: string; answered: number }) {
-  return (
-    <>
-      <p className="who">{name}</p>
-      <div className="done">
-        <div className="balls">{Array.from({ length: answered }, (_, i) => <i key={i} />)}</div>
-        <h1>{answered ? 'Таны саналыг бүртгэлээ' : 'Санал хураалт эхлээгүй байна'}</h1>
-        <p>Шинэ асуулт нээгдвэл энд гарч ирнэ.</p>
-      </div>
     </>
   )
 }

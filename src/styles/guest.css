@@ -40,9 +40,28 @@
 .choice:has(:disabled) { opacity: .45; cursor: not-allowed; }
 .own-team { margin-left: auto; font-size: .85rem; white-space: nowrap; }
 .choice:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
-.done { margin: 4vh 0 0; display: grid; gap: 18px; }
-.done .balls { --ball-size: 40px; flex-wrap: wrap; gap: 12px 8px; padding-top: 6px; }
-.done .balls i { width: 40px; }
+
+/* Нүүр: асуулт хүлээж байх үе */
+.home { display: grid; gap: 16px; margin-block: auto; }
+.home-greeting { container-type: inline-size; margin-bottom: 8px; text-align: center; }
+.home-greeting p { font-size: 1.1rem; }
+/* Урт нэр нэг мөрөнд багтахаар үсгийн тоогоороо жижгэрнэ */
+.vote .home-greeting h1 { font-size: clamp(1.9rem, 138cqw / var(--length), 4rem); font-weight: 750; line-height: 1.15; color: var(--gold-bright); }
+.vote .voter-name { font-size: 1.35rem; font-weight: 650; color: var(--gold-bright); }
+.home-card { display: grid; gap: 12px; padding: 20px; border: 1px solid var(--night-border); border-radius: 18px; background: #0a1d35d9; color: var(--snow); text-decoration: none; }
+.home-card h2 { display: flex; align-items: center; gap: 12px; font-size: 1.2rem; }
+.home-card p { color: var(--night-text-soft); }
+.home-card .balls { --ball-size: 34px; flex-wrap: wrap; gap: 8px; }
+.home-card .balls i { width: 34px; }
+.home-pulse { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--gold); animation: home-pulse 1.8s ease-out infinite; }
+@keyframes home-pulse { from { box-shadow: 0 0 0 0 #f7b733aa; } 70%, to { box-shadow: 0 0 0 12px #f7b73300; } }
+.home-ticket { grid-template-columns: 1fr 1fr; border: 3px solid transparent; background: linear-gradient(var(--snow), var(--snow)) padding-box, var(--brand) border-box; color: var(--ink); text-align: center; }
+.home-ticket small { display: block; color: var(--muted); font-size: .95rem; font-weight: 600; }
+.home-ticket b { font: 750 2.8rem/1.1 var(--font-display); color: var(--berry); font-variant-numeric: tabular-nums; }
+.home-more { grid-column: 1 / -1; padding-top: 12px; border-top: 1px solid var(--line); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.home-button { display: grid; place-items: center; min-height: 50px; border-radius: 999px; background: var(--brand); color: var(--ink); font-weight: 650; text-decoration: none; }
+.home-card:focus-visible, .home-button:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .home-pulse { animation: none; } }
 
 /* Намхан дэлгэцэд асуулт, хариулт хоёул анхнаасаа харагдана */
 @media (max-height: 760px) {
