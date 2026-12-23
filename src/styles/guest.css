@@ -10,7 +10,8 @@
   /* Том лого чимэглэсэн модтой давхцахгүй */
   .vote[data-view=join]::before { background-image: url(/garland.svg), url(/scene-wide.svg); }
 }
-.vote { min-height: 100dvh; }
+/* clip нь hidden-ээс ялгаатай нь доод товчны sticky-г эвдэхгүй */
+.vote { min-height: 100dvh; overflow-x: clip; }
 .vote main {
   max-width: 520px; min-height: 100dvh; margin: auto; padding: 72px max(22px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
   display: flex; flex-direction: column; gap: 22px;
@@ -42,3 +43,13 @@
 .done { margin: 4vh 0 0; display: grid; gap: 18px; }
 .done .balls { --ball-size: 40px; flex-wrap: wrap; gap: 12px 8px; padding-top: 6px; }
 .done .balls i { width: 40px; }
+
+/* Намхан дэлгэцэд асуулт, хариулт хоёул анхнаасаа харагдана */
+@media (max-height: 760px) {
+  .vote main { padding-top: 54px; gap: 12px; }
+  .vote .logo { height: 58px; }
+  #app { gap: 14px; }
+  .vote h1 { font-size: 1.5rem; }
+  .vote form { gap: 14px; }
+  .choice { padding-block: 12px; font-size: 1.08rem; }
+}

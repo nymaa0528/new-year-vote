@@ -10,7 +10,13 @@ export function NamePicker({ members, onPick }: Props) {
   return (
     <fieldset className="picker">
       <legend>Таны нэр</legend>
-      <input type="search" placeholder="Нэрээ хайх" autoComplete="off" aria-label="Нэрээ хайх" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <input type="search" placeholder="Нэрээ хайх" autoComplete="off" aria-label="Нэрээ хайх" value={query} enterKeyHint="search" onChange={(e) => setQuery(e.target.value)}
+        // Хайхад дарахад маягт илгээгдэхгүй, гар нуугдаж жагсаалт харагдана
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          e.currentTarget.blur()
+        }} />
       <div className="name-list">
         {members.map((m) => (
           <label key={m.id} className="choice name-choice" hidden={!matches(m.name)}>

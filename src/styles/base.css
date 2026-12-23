@@ -9,6 +9,8 @@ h1, h2, h3 { line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
 h1, h2, h3, .final, .wheel text, .wreath-center b, .reel, .ticket-number, .draw-number, .secret-word { font-family: var(--font-display); }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
+button, a, label { touch-action: manipulation; }
+button, .choice, .table-choice { user-select: none; -webkit-user-select: none; }
 button:disabled { opacity: .5; cursor: default; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 

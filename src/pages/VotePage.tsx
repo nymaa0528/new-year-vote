@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useConfirmPerson } from '../components/ConfirmPerson'
 import { NamePicker } from '../components/NamePicker'
 import { Page } from '../components/Page'
 import { ApiError, api, messageOf, statusOf } from '../lib/api'
@@ -59,7 +60,7 @@ type FormProps = { onDone: (state: VoterState) => void; onStale: () => void }
 
 function GuestForm({ button, onSubmit, onDone, onStale, children }: FormProps & {
   button: string
-  onSubmit: (data: FormData) => Promise<VoterState>
+  onSubmit: (data: FormData) => Promise<VoterState | null>
   children: ReactNode
 }) {
   const [error, setError] = useState('')
@@ -70,7 +71,8 @@ function GuestForm({ button, onSubmit, onDone, onStale, children }: FormProps & 
     setError('')
     setIsSending(true)
     try {
-      onDone(await onSubmit(new FormData(event.currentTarget)))
+      const state = await onSubmit(new FormData(event.currentTarget))
+      if (state) onDone(state)
     } catch (e) {
       setError(messageOf(e))
       // Хаагдсан эсвэл аль хэдийн хариулсан асуулт бол дараагийнх руу шилжинэ
@@ -91,13 +93,17 @@ function GuestForm({ button, onSubmit, onDone, onStale, children }: FormProps & 
 }
 
 function JoinView({ members, ...form }: FormProps & { members: PersonChoice[] }) {
+  const { ask, dialog } = useConfirmPerson()
   return (
     <>
       <h1>Шинэ жилийн санал хураалт</h1>
       <GuestForm {...form} button="Үргэлжлүүлэх" onSubmit={async (data) => {
-        if (members.length && !data.get('member')) throw new ApiError('Нэрээ сонгоно уу.')
-        return api('POST', '/join', members.length ? { memberId: Number(data.get('member')) } : { name: data.get('name') })
+        if (!members.length) return api('POST', '/join', { name: data.get('name') })
+        const member = members.find((m) => m.id === Number(data.get('member')))
+        if (!member) throw new ApiError('Нэрээ сонгоно уу.')
+        return (await ask({ name: member.name })) ? api('POST', '/join', { memberId: member.id }) : null
       }}>
+        {dialog}
         {members.length
           ? <NamePicker members={members} />
           : <label className="field">Таны нэр<input name="name" maxLength={50} autoComplete="name" /></label>}

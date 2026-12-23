@@ -1,4 +1,5 @@
-import { type FormEvent, useCallback, useEffect, useLayoutEffect, useState } from 'react'
+import { type FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useConfirmPerson } from '../components/ConfirmPerson'
 import { Fireworks } from '../components/Fireworks'
 import { NamePicker } from '../components/NamePicker'
 import { Page } from '../components/Page'
@@ -77,6 +78,13 @@ function PickForm({ members, tables, onTicket, onStale }: {
   const [picked, setPicked] = useState<PersonChoice | null>(null)
   const [error, setError] = useState('')
   const [isSending, setIsSending] = useState(false)
+  const { ask, dialog } = useConfirmPerson()
+  const tablePicker = useRef<HTMLFieldSetElement>(null)
+  // Ширээ нь хуваарилагдсан хүнд ширээ сонгуулахгүй
+  const needsTable = Boolean(picked && !picked.table)
+  useEffect(() => {
+    if (needsTable) tablePicker.current!.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [needsTable])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -84,6 +92,7 @@ function PickForm({ members, tables, onTicket, onStale }: {
     setError('')
     if (!picked) return setError('Нэрээ сонгоно уу.')
     if (!picked.table && !table) return setError('Ширээгээ сонгоно уу.')
+    if (!(await ask({ name: picked.name, table: picked.table || table }))) return
     setIsSending(true)
     try {
       const { ticket } = await api<{ ticket: Ticket }>('POST', '/lottery', { memberId: picked.id, table })
@@ -97,10 +106,10 @@ function PickForm({ members, tables, onTicket, onStale }: {
   }
   return (
     <form noValidate onSubmit={submit} key={members.map((m) => m.id).join()}>
+      {dialog}
       <h1>Сугалааны дугаар авах</h1>
       <NamePicker members={members} onPick={setPicked} />
-      {/* Ширээ нь хуваарилагдсан хүнд ширээ сонгуулахгүй */}
-      <fieldset className="picker" hidden={Boolean(picked?.table)}>
+      <fieldset ref={tablePicker} className="picker" hidden={!needsTable}>
         <legend>Таны ширээ</legend>
         <div className="tables">
           {Array.from({ length: tables }, (_, i) => (

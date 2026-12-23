@@ -36,6 +36,7 @@
   font-family: var(--font-body);
   line-height: 1.45;
   -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
 }
 /* Шөнийн дэвсгэр дээрх фокус алтан, цагаан самбар дээрх нь бараан */
 .page { --focus: var(--gold); }
