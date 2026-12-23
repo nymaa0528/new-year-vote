@@ -2,8 +2,10 @@
 .panel, .login { padding: 24px; background: var(--snow); color: var(--ink); border-radius: var(--radius-lg); }
 .login { width: min(360px, 100% - 40px); margin: 18vh auto 0; display: grid; gap: 16px; }
 .login label { display: grid; gap: 6px; }
-.admin { max-width: 1080px; margin: auto; padding: 76px 24px 64px; display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
-.admin-head { display: flex; align-items: center; gap: 28px; color: var(--snow); }
+.admin { max-width: 1300px; margin: auto; padding: 76px 24px 64px; display: grid; gap: 20px 24px; grid-template-columns: 196px minmax(0, 1fr); align-items: start; }
+.admin-head { grid-column: 1 / -1; display: flex; align-items: center; gap: 28px; color: var(--snow); }
+.admin-main { min-width: 0; }
+.menu-toggle, .menu-backdrop { display: none; }
 .admin-head .logo { height: 96px; }
 .admin h1 { font-size: 2rem; }
 .admin h2 { font-size: 1.35rem; }
@@ -11,8 +13,9 @@
 .admin .panel a { color: var(--night); overflow-wrap: anywhere; }
 .stack { display: grid; gap: 20px; align-content: start; }
 .panel.stack { gap: 14px; }
-.tabs { display: flex; gap: 4px; padding: 5px; background: #0a1d35c9; border-radius: 13px; }
-.tabs a { flex: 1; padding: 12px 6px; border-radius: 8px; color: var(--snow); font-weight: 600; text-align: center; text-decoration: none; }
+/* Үндсэн цэс: том дэлгэцэд зүүн талд, утсанд хажуугаас гарч ирнэ */
+.tabs { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 4px; padding: 6px; background: #0a1d35c9; border-radius: 13px; }
+.tabs a { padding: 12px 16px; border-radius: 8px; color: var(--snow); font-weight: 600; text-decoration: none; }
 .tabs [aria-current] { background: var(--snow); color: var(--ink); }
 .tabs a:focus-visible { outline-offset: -3px; }
 @media (hover: hover) { .tabs a:not([aria-current]):hover { background: #ffffff1f; } }
@@ -72,8 +75,13 @@ input:read-only:not([type=radio]) { background: var(--field-locked); }
   .admin-head .logo { height: 52px; }
   .admin h1 { font-size: 1.15rem; }
   .panel { padding: 16px; }
-  .tabs { position: sticky; top: 8px; z-index: 1; }
-  .tabs a { padding-inline: 2px; font-size: .88rem; }
+  .admin { grid-template-columns: minmax(0, 1fr); }
+  .menu-toggle { flex: none; display: grid; align-content: center; gap: 5px; width: 46px; height: 46px; padding: 0 11px; border: 0; border-radius: var(--radius-md); background: var(--night-surface); }
+  .menu-toggle span { height: 2.5px; border-radius: 2px; background: var(--snow); }
+  .tabs { position: fixed; inset: 0 auto 0 0; z-index: 3; width: min(280px, 82vw); padding: max(20px, env(safe-area-inset-top)) 12px 20px; border-radius: 0 var(--radius-lg) var(--radius-lg) 0; background: #0a1d35f2; translate: -100%; visibility: hidden; transition: translate .25s ease, visibility 0s .25s; }
+  .tabs[data-open] { translate: 0; visibility: visible; transition: translate .25s ease; }
+  .tabs a { padding: 14px 16px; font-size: 1.05rem; }
+  .menu-backdrop { position: fixed; inset: 0; z-index: 2; display: block; background: #0008; }
   .control, .guests { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   /* Хариулт бүтэн мөр эзэлж, баг, хасах товч доод мөрөнд орно */
   .option-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; padding-bottom: 12px; border-bottom: 1px solid var(--line); }

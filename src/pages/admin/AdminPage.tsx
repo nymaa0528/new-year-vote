@@ -22,6 +22,14 @@ export default function AdminPage() {
   const [access, setAccess] = useState<'unknown' | 'denied' | 'granted'>('unknown')
   const [toast, setToast] = useState('')
   const tab = useHashTab()
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuOpen(false) }
+    addEventListener('keydown', onKey)
+    return () => removeEventListener('keydown', onKey)
+  }, [menuOpen])
 
   const { state, refresh } = useAdminState(3000, (error) => {
     if (statusOf(error) === 401) setAccess('denied')
@@ -59,16 +67,22 @@ export default function AdminPage() {
       {state && (
         <div className="admin" hidden={access === 'denied'}>
           <header className="admin-head">
+            <button className="menu-toggle" aria-label="Цэс" aria-expanded={menuOpen} aria-controls="admin-menu" onClick={() => setMenuOpen(true)}>
+              <span /><span /><span />
+            </button>
             <img className="logo" src="/logo-light.png" alt="Nasha Tech" />
             <h1>Шинэ жилийн санал хураалт</h1>
           </header>
-          <nav className="tabs">
-            {TABS.map(({ id, label }) => <a key={id} href={`#${id}`} aria-current={id === tab ? 'page' : undefined}>{label}</a>)}
+          <nav className="tabs" id="admin-menu" data-open={menuOpen || undefined}>
+            {TABS.map(({ id, label }) => <a key={id} href={`#${id}`} aria-current={id === tab ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{label}</a>)}
           </nav>
-          <AdminContext value={{ state, act, refresh, showError: setToast }}>
-            {/* Хуудас солиход бичиж байсан зүйл арчигдахгүйн тулд бүгдийг үлдээж, нууна */}
-            {TABS.map(({ id, Tab }) => <div key={id} hidden={id !== tab}><Tab /></div>)}
-          </AdminContext>
+          {menuOpen && <div className="menu-backdrop" onClick={() => setMenuOpen(false)} />}
+          <main className="admin-main">
+            <AdminContext value={{ state, act, refresh, showError: setToast }}>
+              {/* Хуудас солиход бичиж байсан зүйл арчигдахгүйн тулд бүгдийг үлдээж, нууна */}
+              {TABS.map(({ id, Tab }) => <div key={id} hidden={id !== tab}><Tab /></div>)}
+            </AdminContext>
+          </main>
         </div>
       )}
       <p className="error toast" role="alert">{toast}</p>
