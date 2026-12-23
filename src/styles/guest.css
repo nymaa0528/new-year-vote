@@ -29,7 +29,7 @@
 .vote input, .vote textarea { font-size: 1.12rem; padding: 15px 16px; border-color: transparent; }
 .choices { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; }
 .choice {
-  display: flex; align-items: center; gap: 16px; padding: 15px 16px; cursor: pointer;
+  position: relative; display: flex; align-items: center; gap: 16px; padding: 15px 16px; cursor: pointer;
   background: var(--night-surface); border: 1px solid var(--night-border); border-radius: var(--radius-md); font-size: 1.18rem; overflow-wrap: anywhere;
 }
 .choice input { position: absolute; opacity: 0; }
