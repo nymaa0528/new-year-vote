@@ -1,7 +1,8 @@
 import { type CSSProperties, useEffect, useState } from 'react'
 import logoUrl from '../../assets/agents/007.svg'
+import { teamName } from '../../lib/scores'
 import type { Sound } from '../../lib/sound'
-import type { AdminState, Agent } from '../../lib/types'
+import type { AdminState, Agent, TeamScore } from '../../lib/types'
 
 const QUESTION = 'Багийн нууц агент хэн байсан бэ?'
 const COUNT_DELAY_MS = 1500 // гол нээгдэж, нэр гарсны дараа оноо тоологдоно
@@ -9,10 +10,13 @@ const COUNT_MS = 1600
 const HOLE = 210
 const BLADES = 8
 
+const teamOf = (agent: Agent, teams: TeamScore[]) => teams.find((t) => t.table === agent.table)
+
 /** Нууц агент: асуулт → агент бүр бууны голын нүхэнд илчлэгдэнэ → бүгд хамт */
 export function SecretAgents({ state, sound }: { state: AdminState | null; sound: Sound | null }) {
   const isOn = state?.screen.mode === 'hero'
   const { list = [], step = 0 } = state?.agents ?? {}
+  const teams = state?.scores.teams ?? []
   const agent = list[step - 1]
   const isBoard = step > list.length
   const music = state?.agentMusic
@@ -31,11 +35,11 @@ export function SecretAgents({ state, sound }: { state: AdminState | null; sound
 
   return (
     <section className="agents">
-      {isOn && (isBoard ? <AgentBoard agents={list} /> : (
+      {isOn && (isBoard ? <AgentBoard agents={list} teams={teams} /> : (
         <>
           <Barrel turn={step} />
           <div key={`hole:${step}`} className="barrel-hole"><Portrait agent={agent} /></div>
-          {agent ? <Dossier key={`text:${step}`} agent={agent} number={step} /> : (
+          {agent ? <Dossier key={`text:${step}`} agent={agent} number={step} team={teamOf(agent, teams)} /> : (
             <div className="agent-text agent-question">
               <img src={logoUrl} alt="007" />
               <h1>{QUESTION}</h1>
@@ -48,32 +52,38 @@ export function SecretAgents({ state, sound }: { state: AdminState | null; sound
   )
 }
 
-function Dossier({ agent, number }: { agent: Agent; number: number }) {
+function Dossier({ agent, number, team }: { agent: Agent; number: number; team?: TeamScore }) {
   return (
     <div className="agent-text">
       <p>Агент {codeOf(number)}</p>
       <h1>{agent.name}</h1>
-      {agent.table && <h2>{agent.table}-р ширээ</h2>}
-      <div className="agent-points"><b><CountUp to={agent.points} /></b> <span>оноо ширээндээ авчирсан</span></div>
+      {team && (
+        <>
+          <h2>{teamName(team)}{team.name && `, ${team.table}-р ширээ`}</h2>
+          {/* Багийн нийт оноог энд гаргахгүй: дараагийн “Багийн оноо” дэлгэцийн ялагч урьдчилан мэдэгдэнэ */}
+          <div className="agent-points"><b>{team.agentPoints > 0 && '+'}<CountUp to={team.agentPoints} /></b> <span>оноо багтаа авчирсан</span></div>
+        </>
+      )}
     </div>
   )
 }
 
-function AgentBoard({ agents }: { agents: Agent[] }) {
-  const ranked = agents.map((agent, i) => ({ agent, number: i + 1 })).sort((a, b) => b.agent.points - a.agent.points)
+function AgentBoard({ agents, teams }: { agents: Agent[]; teams: TeamScore[] }) {
+  const ranked = agents.map((agent, i) => ({ agent, number: i + 1, team: teamOf(agent, teams) }))
+    .sort((a, b) => (b.team?.agentPoints ?? -Infinity) - (a.team?.agentPoints ?? -Infinity) || a.number - b.number)
   const rows = ranked.length <= 5 ? 1 : 2
   const size = { '--rows': rows, '--cols': Math.ceil(ranked.length / rows) } as CSSProperties
   return (
     <div className="agent-board" style={size}>
       <header><img src={logoUrl} alt="007" /><h1>Нууц агентууд</h1></header>
       <ul>
-        {ranked.map(({ agent, number }, i) => (
+        {ranked.map(({ agent, number, team }, i) => (
           <li key={agent.id} style={{ '--i': i } as CSSProperties}>
             <div className="agent-face"><Portrait agent={agent} /></div>
             <p>{codeOf(number)}</p>
             <h2>{agent.name}</h2>
-            {agent.table && <p>{agent.table}-р ширээ</p>}
-            <b>{agent.points.toLocaleString('en-US')} оноо</b>
+            {team && <p>{teamName(team)}</p>}
+            {team && <b>{signed(team.agentPoints)} оноо</b>}
           </li>
         ))}
       </ul>
@@ -81,6 +91,7 @@ function AgentBoard({ agents }: { agents: Agent[] }) {
   )
 }
 
+const signed = (points: number) => (points > 0 ? `+${points}` : String(points))
 const codeOf = (number: number) => String(number).padStart(3, '0')
 
 function Portrait({ agent }: { agent?: Agent }) {

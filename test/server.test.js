@@ -169,14 +169,12 @@ test('удирдлагаас сонгосон нууц агентууд нэг �
   await admin('PUT', '/admin/lottery', { tables: 2, agentText: 'Нууц', greeting: 'Мэнд', members: people })
   const [a, b, guest] = (await state()).lottery.members
   const { image } = (await admin('POST', '/admin/option-images', png)).body
-  assert.equal((await save({ id: a.id, points: -1 })).status, 400)
-  assert.equal((await save({ id: a.id, points: 1.5 })).status, 400)
-  assert.equal((await save({ id: 999_999, points: 0 })).status, 400)
-  assert.equal((await save({ id: a.id, points: 0 }, { id: a.id, points: 0 })).status, 400)
-  assert.equal((await save({ id: b.id, points: 5, image: '../vote.db' }, { id: a.id, points: 120, image })).status, 200)
+  assert.equal((await save({ id: 999_999 })).status, 400)
+  assert.equal((await save({ id: a.id }, { id: a.id })).status, 400)
+  assert.equal((await save({ id: b.id, image: '../vote.db' }, { id: a.id, image })).status, 200)
   assert.deepEqual((await agents()).list, [
-    { id: a.id, name: 'Агент А', table: 1, points: 120, image },
-    { id: b.id, name: 'Агент Б', table: 2, points: 5, image: null },
+    { id: a.id, name: 'Агент А', table: 1, image },
+    { id: b.id, name: 'Агент Б', table: 2, image: null },
   ])
 
   // Зөвхөн сонгосон хүний карт дээр гарна
@@ -201,7 +199,7 @@ test('удирдлагаас сонгосон нууц агентууд нэг �
   assert.equal((await agents()).list.length, 2)
   const without = people.filter((p) => p.name !== 'Агент А')
   assert.equal((await admin('PUT', '/admin/lottery', { tables: 2, agentText: 'Нууц', greeting: 'Мэнд', members: without })).status, 409)
-  await save({ id: b.id, points: 5 })
+  await save({ id: b.id })
   assert.equal(readdirSync(imagesDir).includes(image), false)
   await save()
   await admin('PUT', '/admin/lottery', { tables: 5, agentText: 'Нууц', greeting: 'Мэнд', members: [] })
@@ -324,7 +322,7 @@ test('сугалаа: хүн бүр нэг дугаар авч, нууц аге�
   assert.equal((await admin('PUT', '/admin/lottery', settings)).status, 200)
 
   const chosen = (await admin('GET', '/admin/state')).body.lottery.members[4]
-  await admin('PUT', '/admin/agents', { agents: [{ id: chosen.id, points: 0 }] })
+  await admin('PUT', '/admin/agents', { agents: [{ id: chosen.id }] })
 
   const first = device()
   const open = await first('GET', '/lottery')
@@ -724,4 +722,60 @@ test('хоёр админ зэрэг дарахад хүрд нэг л удаа 
   const admin = await adminDevice()
   const spins = await Promise.all(Array.from({ length: 4 }, () => admin('POST', '/admin/draws')))
   assert.deepEqual(spins.map((s) => s.status).sort(), [201, 409, 409, 409])
+})
+
+test('багийн оноо: үеүдийн оноо нэмэгдэж, ширээ бүр нэг баг болно', async () => {
+  const admin = await adminDevice()
+  const scores = async () => (await admin('GET', '/admin/state')).body.scores
+  const save = (names, rounds, agents = [0, 0]) => admin('PUT', '/admin/scores', { names, rounds, agents })
+  const setTables = (tables) => admin('PUT', '/admin/lottery', { tables, agentText: 'Нууц', greeting: 'Мэнд', members: [] })
+  await admin('DELETE', '/admin/lottery/tickets')
+  await setTables(2)
+  assert.deepEqual(await scores(), {
+    step: 0,
+    rounds: ['Game 1', 'Game 2', 'Game 3'],
+    editableRounds: 3,
+    teams: [1, 2].map((table) => ({ table, name: '', agentPoints: 0, scores: [0, 0, 0], total: 0 })),
+  })
+
+  assert.equal((await device()('PUT', '/admin/scores', {})).status, 401)
+  assert.equal((await save(['А', ''], [{ name: 'Quiz', scores: [10, 20] }, { name: 'Дуб', scores: [15, -5] }])).status, 200)
+  const saved = {
+    step: 0,
+    rounds: ['Quiz', 'Дуб'],
+    editableRounds: 2,
+    teams: [{ table: 1, name: 'А', agentPoints: 0, scores: [10, 15], total: 25 }, { table: 2, name: '', agentPoints: 0, scores: [20, -5], total: 15 }],
+  }
+  assert.deepEqual(await scores(), saved)
+
+  const round = { name: 'Quiz', scores: [1, 2] }
+  assert.equal((await save(['', ''], [])).status, 400)
+  assert.equal((await save(['', ''], [{ ...round, name: ' ' }])).status, 400)
+  assert.equal((await save(['', ''], [{ ...round, scores: [1, 1.5] }])).status, 400)
+  assert.equal((await save(['', ''], [{ ...round, scores: [1] }])).status, 409)
+  assert.equal((await save([''], [round])).status, 409)
+  assert.deepEqual(await scores(), saved)
+
+  // Агентын оноо сүүлийн үе болж, нийт дээр нэмэгдэнэ
+  const rounds = [{ name: 'Quiz', scores: [10, 20] }, { name: 'Дуб', scores: [15, -5] }]
+  assert.equal((await save(['А', ''], rounds, [1])).status, 409)
+  assert.equal((await save(['А', ''], rounds, [0, 30])).status, 200)
+  const withAgents = await scores()
+  assert.deepEqual([withAgents.rounds, withAgents.editableRounds], [['Quiz', 'Дуб', 'Нууц агент'], 2])
+  assert.deepEqual(withAgents.teams.map((team) => [team.scores, team.agentPoints, team.total]), [[[10, 15, 0], 0, 25], [[20, -5, 30], 30, 45]])
+  await save(['А', ''], rounds)
+  assert.deepEqual(await scores(), saved)
+
+  // Ширээ нэмэгдэхэд өмнөх оноо хэвээр, шинэ баг 0 оноотой
+  await setTables(3)
+  assert.deepEqual((await scores()).teams, [...saved.teams, { table: 3, name: '', agentPoints: 0, scores: [0, 0], total: 0 }])
+  assert.equal((await admin('PATCH', '/admin/screen', { mode: 'scores' })).status, 200)
+  for (const [scoreStep, status] of [[2, 200], [3, 400], [-1, 400]]) {
+    assert.equal((await admin('PATCH', '/admin/screen', { scoreStep })).status, status)
+  }
+  assert.equal((await scores()).step, 2)
+  await admin('PATCH', '/admin/screen', { mode: 'images' })
+  await admin('PATCH', '/admin/screen', { mode: 'scores' })
+  assert.equal((await scores()).step, 0)
+  await admin('PATCH', '/admin/screen', { mode: 'images' })
 })

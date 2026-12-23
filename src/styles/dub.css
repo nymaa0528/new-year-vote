@@ -5,11 +5,7 @@
 .dub-hint { position: absolute; top: 4vh; left: 50%; translate: -50%; padding: 14px 28px; border-radius: 999px; background: var(--gold); color: var(--ink); font-size: max(1.8vw, 1.1rem); font-weight: 650; }
 .dub h1 { max-width: 90vw; font-size: clamp(2.4rem, 7vw, 9rem); font-weight: 750; text-align: center; }
 @media (prefers-reduced-motion: reduce) { .dub { transition: none; } }
-:root:fullscreen .dub:has(.dub-controls[data-idle]) { cursor: none; }
-.dub-controls { position: absolute; bottom: 4vh; left: 50%; display: flex; gap: 12px; translate: -50%; transition: opacity .3s; }
-.dub-controls[data-idle]:not(:has(:focus-visible)) { opacity: 0; pointer-events: none; }
-.dub-controls button { min-height: 48px; padding: 10px 22px; border: 1px solid #ffffff59; border-radius: 999px; background: #0a1d35e6; color: #fff; font-size: max(1.2vw, 1rem); font-weight: 650; white-space: nowrap; }
-@media (hover: hover) { .dub-controls button:hover { background: #1b4a75; } }
+:root:fullscreen .dub:has(.stage-controls[data-idle]) { cursor: none; }
 
 /* Нууц картууд: сонгосон карт эргэж, ард нь байгаа киноны зураг гарна */
 .dub-menu {

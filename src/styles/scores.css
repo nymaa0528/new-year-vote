@@ -1,0 +1,47 @@
+/* ---------- Багуудын оноо: цасан дээрх бэлгийн цамхгууд ---------- */
+.scores {
+  position: fixed; inset: 0; overflow: hidden; color: #fff; text-align: center;
+  background: url(/garland.svg) top center / 360px auto repeat-x,
+    radial-gradient(circle, #ffffffb0 0 .16vh, transparent .22vh) 3vw 5vh / 17vw 23vh,
+    radial-gradient(circle, #ffffff70 0 .12vh, transparent .18vh) 9vw 14vh / 11vw 31vh,
+    linear-gradient(#0a1d35, #1b4a75);
+  opacity: 0; visibility: hidden; transition: opacity .9s, visibility .9s;
+}
+[data-mode=scores] .scores { opacity: 1; visibility: visible; }
+:root:fullscreen .scores:has(.stage-controls[data-idle]) { cursor: none; }
+.scores canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.scores h1 { position: absolute; inset: 9vh 4vw auto; font-family: var(--font-display); font-size: min(9vh, 6.4vw); font-weight: 800; line-height: 1.05; text-wrap: balance; animation: score-title .6s cubic-bezier(.2, 1, .3, 1) both; }
+.scores .opening { top: 28vh; font-size: min(15vh, 10vw); }
+.scores .stage-controls { top: 2.5vh; right: 2vw; bottom: auto; left: auto; translate: none; }
+
+.score-snow { position: absolute; inset: auto -12vw 0; height: 23vh; border-radius: 50% 50% 0 0 / 5vh 5vh 0 0; background: linear-gradient(#fff, #dbe9f3); }
+.towers { --w: min(15vw, 86vw / var(--n)); position: absolute; inset: 0 4vw; display: flex; justify-content: space-evenly; }
+.tower { position: relative; width: var(--w); }
+.tower-stack { position: absolute; inset: auto 8% 18vh; display: flex; flex-direction: column-reverse; transition: filter .8s; }
+.tower-top { position: absolute; inset: auto -10% 18.8vh; translate: 0 calc(var(--height) * -1); transition: translate .3s calc(var(--delay) + .45s) ease-out; }
+.tower-top b { display: block; font-family: var(--font-display); font-size: min(8.5vh, var(--w) * .46); font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; text-shadow: 0 .4vh 1.6vh #0a1d35; }
+.tower-top svg { display: block; width: min(11vh, var(--w) * .6); margin: 0 auto .6vh; animation: score-star .8s cubic-bezier(.3, 1.5, .5, 1) both; }
+.tower-name { position: absolute; inset: auto -4% 2vh; height: 14vh; display: grid; align-content: center; gap: .4vh; color: var(--ink); }
+.tower-name h2 { font-size: min(3.9vh, var(--w) * .17); font-weight: 750; line-height: 1.1; overflow-wrap: anywhere; }
+.tower-name p { color: var(--muted); font-size: min(2.8vh, var(--w) * .13); font-weight: 600; }
+
+/* Бэлэг: таг нь биеэсээ илүү гарч, тууз зүүн талаар нь буусан */
+.gift {
+  position: relative; display: grid; place-items: center; padding-top: var(--lid); font-family: var(--font-display); font-weight: 800; line-height: 1;
+  background: linear-gradient(90deg, transparent 13%, var(--ribbon) 13% 21%, transparent 21%), linear-gradient(90deg, #fff2, transparent 30% 70%, #0003), var(--paper);
+  transition: height .3s calc(var(--delay) + .45s) ease-out;
+}
+.gift::before { content: ''; position: absolute; inset: 0 -3.5% auto; height: var(--lid); border-radius: .4vh; background: linear-gradient(90deg, transparent 15%, var(--ribbon) 15% 22.5%, transparent 22.5%), var(--paper); box-shadow: 0 .5vh .5vh #0004; }
+.falling { animation: gift-fall .75s var(--delay) both; }
+.crowned .tower:not(.first) .tower-stack { filter: saturate(.5) brightness(.72); }
+.crowned .first .tower-top b { color: var(--gold-bright); }
+.crowned .first .tower-name p { color: var(--berry); }
+
+@keyframes gift-fall {
+  0% { transform: translateY(-100vh); animation-timing-function: cubic-bezier(.5, 0, .9, .6); }
+  68% { transform: none; animation-timing-function: ease-out; }
+  82% { transform: translateY(-1.6vh); animation-timing-function: ease-in; }
+}
+@keyframes score-title { from { opacity: 0; transform: scale(.92); } }
+@keyframes score-star { from { opacity: 0; transform: translateY(-40vh) rotate(-140deg); } }
+@media (prefers-reduced-motion: reduce) { .scores, .scores * { transition: none; animation: none !important; } }

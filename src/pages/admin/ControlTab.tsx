@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { rankTeams, teamName } from '../../lib/scores'
 import type { AdminState, ScreenMode } from '../../lib/types'
 import { BACKDROPS } from '../screen/Backdrop'
 import { QUIZ_STEPS } from '../screen/QuizNight'
@@ -8,7 +9,8 @@ import { ConfirmButton, StageButton, TextButton, useAdmin } from './actions'
 // Үдэшлэгийн хөтөлбөрийн дарааллаар
 const MODES: [ScreenMode, string][] = [
   ['images', 'Зураг'], ['game1', 'Game 1'], ['vote', 'Санал хураалт'], ['dub', 'Game 2'],
-  ['game3', 'Game 3'], ['final', 'Шагнал'], ['hero', 'Нууц агент'], ['draw', 'Азтан'],
+  ['game3', 'Game 3'], ['final', 'Шагнал'], ['draw', 'Азтан'], ['hero', 'Нууц агент'],
+  ['scores', 'Багийн оноо'],
 ]
 
 export function ControlTab() {
@@ -28,6 +30,7 @@ export function ControlTab() {
           : mode === 'dub' ? <DubControl />
           : mode === 'game1' ? <QuizControl />
           : mode === 'hero' ? <AgentControl />
+          : mode === 'scores' ? <ScoresControl />
           : mode === 'game3' ? <ModeNote>Тайзан дээр “{TITLE_SCREENS[mode]}” гэж томоор харагдаж байна.</ModeNote>
           : <QuestionControl />}
         <SoundControl />
@@ -156,20 +159,40 @@ function QuestionControl() {
 
 /** Нууц агент: асуулт → агент бүр → бүгд хамт */
 function AgentControl() {
-  const { state: { agents: { list, step, lastStep } }, act } = useAdmin()
+  const { state: { agents: { list, step, lastStep }, scores: { teams } }, act } = useAdmin()
   if (!list.length) return <ModeNote warning>Дэлгэц дээр зөвхөн асуулт гарч байна. “Агент” хэсэгт агентуудаа сонгоно уу.</ModeNote>
   const agent = list[step - 1]
   const next = list[step]
+  const team = agent && teams.find((t) => t.table === agent.table)
   const goTo = (agentStep: number) => act('PATCH', '/admin/screen', { agentStep })
   return (
     <>
       <ModeNote>{!step ? 'Асуулт дэлгэц дээр гарсан.' : agent ? 'Агент дэлгэц дээр илчлэгдсэн.' : 'Бүх агент дэлгэц дээр хамт гарсан.'}</ModeNote>
       <div className="current">
-        <p className="muted">{agent ? `Агент ${step}/${list.length}, ${agent.points} оноо` : `Нийт ${list.length} агент`}</p>
+        <p className="muted">{agent ? `Агент ${step}/${list.length}${team ? `, ${teamName(team)}, агентын оноо ${team.agentPoints}` : ''}` : `Нийт ${list.length} агент`}</p>
         <h2>{agent ? agent.name : step ? 'Бүх агент' : 'Багийн нууц агент хэн байсан бэ?'}</h2>
         <StageButton className="primary" disabled={step >= lastStep} onClick={() => goTo(step + 1)}>
           {next ? `${step + 1}-р агентыг илчлэх` : step < lastStep ? 'Бүх агентыг хамт харуулах' : 'Бүгд илчлэгдсэн'}
         </StageButton>
+        <StageButton className="step" disabled={!step} onClick={() => goTo(step - 1)}>Буцах</StageButton>
+      </div>
+    </>
+  )
+}
+
+/** Багийн оноо: үе бүрийн оноог нэг нэгээр нь цамхаг дээр буулгана */
+function ScoresControl() {
+  const { state: { scores: { teams, rounds, step } }, act } = useAdmin()
+  const goTo = (scoreStep: number) => act('PATCH', '/admin/screen', { scoreStep })
+  const winners = rankTeams(teams).filter(({ rank }) => rank === 1).map(({ team }) => teamName(team))
+  const isDone = step === rounds.length
+  return (
+    <>
+      <ModeNote>Оноог <a href="#scores">“Оноо”</a> хэсэгт оруулна. Тайзны дэлгэц дээр → товчоор ч үргэлжлүүлж болно.</ModeNote>
+      <div className="current">
+        <p className="muted">{step ? `Үе ${step}/${rounds.length}` : 'Багууд дэлгэц дээр гарсан'}</p>
+        <h2>{!isDone ? rounds[step - 1] ?? 'Багуудын оноо' : winners.length === teams.length ? 'Бүх баг тэнцсэн' : `Ялагч: ${winners.join(', ')}`}</h2>
+        <StageButton className="primary" disabled={isDone} onClick={() => goTo(step + 1)}>{isDone ? 'Бүх үе гарсан' : `${rounds[step]}: оноог гаргах`}</StageButton>
         <StageButton className="step" disabled={!step} onClick={() => goTo(step - 1)}>Буцах</StageButton>
       </div>
     </>
@@ -315,7 +338,7 @@ function SoundControl() {
 
 /** Дуу хэрэгтэй үед (эцсийн дүн, азтан, эх дуутай бичлэг, нууц агентын ая) дуу гарахгүй бол дээд талд тод анхааруулна */
 function StageAlert({ state: { screen, dub, sound, agentMusic } }: { state: AdminState }) {
-  const isAudible = ['final', 'draw'].includes(screen.mode) || (screen.mode === 'dub' && !dub.muted) || (screen.mode === 'hero' && agentMusic)
+  const isAudible = ['final', 'draw', 'scores'].includes(screen.mode) || (screen.mode === 'dub' && !dub.muted) || (screen.mode === 'hero' && agentMusic)
   if (!isAudible || !sound.volume || sound.stage === 'ready') return null
   return (
     <p className="alert" role="alert">

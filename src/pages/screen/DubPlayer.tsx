@@ -93,7 +93,7 @@ function DubControls({ isPlaying, onAction }: { isPlaying: boolean; onAction: (b
   // Сүлжээ түр тасарвал дэлгэц хэвээрээ үлдэнэ, дахин дарж болно
   const act = (body: object) => void onAction(body).catch(() => {})
   return (
-    <div className="dub-controls" data-idle={(isIdle && isPlaying) || undefined}>
+    <div className="stage-controls" data-idle={(isIdle && isPlaying) || undefined}>
       <button type="button" onClick={() => act({ menu: true })}>Картууд руу буцах</button>
       <button type="button" onClick={() => act({ playing: !isPlaying })}>{isPlaying ? 'Түр зогсоох' : 'Тоглуулах'}</button>
       <button type="button" onClick={() => act({ restart: true })}>Эхнээс нь</button>

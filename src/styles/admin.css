@@ -24,9 +24,8 @@
 .preview { width: 100%; aspect-ratio: 16 / 9; margin-bottom: 10px; overflow: hidden; border-radius: 8px; background: var(--night); }
 .preview iframe { width: 400%; height: 400%; border: 0; transform: scale(.25); transform-origin: 0 0; pointer-events: none; }
 .alert { padding: 12px 16px; border-radius: 10px; background: var(--berry); color: #fff; font-weight: 600; }
-.modes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .modes button { min-height: 60px; padding: 8px 6px; border: 1.5px solid var(--field-border); border-radius: var(--radius-lg); background: #fff; font-weight: 600; line-height: 1.2; }
-.modes.backdrops { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .modes:is(.quiz-steps, .dub-picks) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .modes [aria-pressed=true] { border-color: var(--selected); background: var(--selected); color: #fff; }
 .current { display: grid; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -63,8 +62,29 @@ audio { width: min(100%, 420px); }
 select { padding: 12px 6px; border: 1.5px solid var(--field-border); border-radius: var(--radius-sm); background: #fff; font: inherit; }
 .option-row select { flex: none; width: 104px; }
 .agent-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; align-items: center; gap: 14px; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-.editor .agent-row label { display: flex; align-items: center; gap: 10px; }
-.agent-row [type=number] { width: 100px; }
+
+/* Багуудын оноо */
+.score-form { max-width: 720px; }
+.score-rounds { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 4px 16px; }
+.score-rounds button { flex: none; min-height: 48px; padding: 8px 18px; border: 0; border-radius: var(--radius-md); background: var(--track); font-weight: 650; }
+.score-rounds [aria-pressed=true] { background: var(--selected); color: #fff; }
+.score-rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.score-rows li > :first-child { display: grid; min-width: 0; font-size: 1.12rem; overflow-wrap: anywhere; }
+.score-rows .muted { font-size: .95rem; font-variant-numeric: tabular-nums; }
+.score-stepper { flex: none; display: flex; border: 1.5px solid var(--field-border); border-radius: var(--radius-lg); background: #fff; overflow: hidden; }
+.score-stepper button { width: 52px; min-height: 56px; border: 0; background: var(--track); font-size: 1.6rem; font-weight: 600; line-height: 1; }
+.score-stepper button:active { background: var(--line); }
+.score-stepper input { width: 84px; padding: 0; border: 0; border-radius: 0; text-align: center; font-size: 1.5rem; font-weight: 700; font-variant-numeric: tabular-nums; appearance: textfield; }
+.score-stepper input::-webkit-inner-spin-button { appearance: none; }
+.score-setup summary { padding: 8px 0; color: var(--muted); font-weight: 600; cursor: pointer; }
+.score-setup > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; padding-top: 8px; }
+.score-setup fieldset { display: grid; align-content: start; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.score-setup legend { margin-bottom: 6px; font-weight: 650; }
+.score-setup input { width: 100%; min-width: 0; }
+.score-round { display: flex; align-items: center; gap: 10px; }
+.score-round .plain { flex: none; }
+.score-form > .row .primary { flex: 1; min-height: 56px; max-width: 360px; font-size: 1.1rem; }
+.score-unsaved { color: var(--berry); font-weight: 600; }
 .pick { flex: none; width: 56px; height: 56px; padding: 0; overflow: hidden; border: 1.5px dashed var(--field-border); border-radius: 10px; background: none; font-size: .82rem; }
 .pick:has(img) { border: 0; }
 .pick img { display: block; width: 100%; height: 100%; object-fit: cover; }
@@ -102,7 +122,5 @@ input:read-only:not([type=radio]) { background: var(--field-locked); }
   .option-row [name=option] { grid-column: 2 / -1; }
   .option-row select { grid-column: 2; width: 100%; }
   .agent-row { grid-template-columns: 56px minmax(0, 1fr) auto; }
-  .agent-row label { grid-column: 2; }
   .side img { max-width: 220px; }
 }
-@media (max-width: 600px) { .modes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

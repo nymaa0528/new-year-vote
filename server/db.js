@@ -48,7 +48,7 @@ const SCHEMA = [
     table_no INTEGER NOT NULL,
     token TEXT NOT NULL UNIQUE
   )`,
-  // Нууц агентаар сонгогдсон хүмүүс, ширээндээ авчирсан оноо
+  // Нууц агентаар сонгогдсон хүмүүс. points-ийг ашиглахаа больсон: ширээний нийт оноо гарна.
   `CREATE TABLE IF NOT EXISTS agents (
     member_id INTEGER PRIMARY KEY REFERENCES members(id) ON DELETE CASCADE,
     points INTEGER NOT NULL DEFAULT 0,

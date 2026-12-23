@@ -6,9 +6,10 @@ import { SAVE_SETTING, settingsFrom } from './db.js'
 import { lotterySettings, saveLottery, saveTeams, writeRoster } from './lottery.js'
 import { dubState } from './media.js'
 import { RESULT_QUERIES, findQuestion, insertOptions, optionsOf, parseQuestion, questionsWithResults } from './questions.js'
+import { saveScores, scoreState } from './scores.js'
 import { HttpError, lanAddress } from './util.js'
 
-const SCREEN_MODES = ['images', 'game1', 'vote', 'dub', 'game3', 'final', 'hero', 'draw']
+const SCREEN_MODES = ['images', 'game1', 'vote', 'dub', 'game3', 'final', 'hero', 'draw', 'scores']
 const SPIN_MS = 13000 // тайзны хүрд эргэх хугацаа
 const BACKDROPS = ['slides', 'artist', 'party'] // “Зураг” хэсэгт тайзан дээр гарах зүйл
 const STAGE_TIMEOUT_MS = 10_000
@@ -125,6 +126,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
       },
       draw: drawState(members, draws, setting),
       agents: agentState(agents, setting),
+      scores: scoreState(setting),
       dub: dubState(videos, setting),
       final: {
         questionId: selected('final_question'),
@@ -143,7 +145,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
   })
 
   router.patch('/screen', async (req, res) => {
-    const { mode, questionId, started, revealed, playing, backdrop, quizStep, agentStep } = req.body ?? {}
+    const { mode, questionId, started, revealed, playing, backdrop, quizStep, agentStep, scoreStep } = req.body ?? {}
     if (mode !== undefined && !SCREEN_MODES.includes(mode)) throw new HttpError(400, 'Дэлгэцийн горим буруу байна.')
     if (backdrop !== undefined && !BACKDROPS.includes(backdrop)) throw new HttpError(400, 'Дэлгэцийн төрөл буруу байна.')
     // Quiz-ийн хуудасны тоо тайзны кодонд байдаг тул энд зөвхөн хязгаарыг шалгана
@@ -184,6 +186,11 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
         if (!Number.isInteger(agentStep) || agentStep < 0 || agentStep > lastAgentStep(count)) throw new HttpError(400, 'Агент олдсонгүй.')
         changes.push(['agent_step', String(agentStep)])
       }
+      if (before !== 'scores' && after === 'scores') changes.push(['score_step', '0'])
+      if (scoreStep !== undefined) {
+        if (!Number.isInteger(scoreStep) || scoreStep < 0 || scoreStep > scoreState(setting).rounds.length) throw new HttpError(400, 'Үе олдсонгүй.')
+        changes.push(['score_step', String(scoreStep)])
+      }
       if (backdrop !== undefined) changes.push(['screen_backdrop', backdrop])
       if (quizStep !== undefined) changes.push(['quiz_step', String(quizStep)])
       if (before !== after) changes.push(['dub_playing', ''], ['dub_view', 'menu'])
@@ -195,6 +202,11 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
 
   router.put('/agents', async (req, res) => {
     await storage.remove(await db.transaction((tx) => saveAgents(tx, req.body)))
+    res.json({ ok: true })
+  })
+
+  router.put('/scores', async (req, res) => {
+    await db.transaction((tx) => saveScores(tx, req.body))
     res.json({ ok: true })
   })
 

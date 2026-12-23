@@ -31,7 +31,10 @@ export type Draw = {
   winners: Winner[]
 }
 
-export type Agent = { id: number; name: string; table: number | null; points: number; image: string | null }
+export type Agent = { id: number; name: string; table: number | null; image: string | null }
+
+export type TeamScore = { table: number; name: string; agentPoints: number; scores: number[]; total: number }
+export type Scores = { step: number; rounds: string[]; editableRounds: number; teams: TeamScore[] }
 
 export type Dub = {
   videos: { id: number; name: string; url: string }[]
@@ -46,7 +49,7 @@ export type Dub = {
 }
 
 export type Backdrop = 'slides' | 'artist' | 'party'
-export type ScreenMode = 'images' | 'game1' | 'vote' | 'dub' | 'game3' | 'final' | 'hero' | 'draw'
+export type ScreenMode = 'images' | 'game1' | 'vote' | 'dub' | 'game3' | 'final' | 'hero' | 'draw' | 'scores'
 
 export type AdminState = {
   url: string
@@ -59,6 +62,7 @@ export type AdminState = {
   screen: { mode: ScreenMode; questionId: number | null; backdrop: Backdrop; quizStep: number }
   draw: Draw
   agents: { list: Agent[]; step: number; lastStep: number }
+  scores: Scores
   dub: Dub
   final: { questionId: number | null; started: boolean; revealed: boolean; playing: boolean }
   music: string

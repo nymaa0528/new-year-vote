@@ -13,6 +13,7 @@ import { DubMenu } from './DubMenu'
 import { DubPlayer } from './DubPlayer'
 import { PrizeWheel } from './PrizeWheel'
 import { QuizNight } from './QuizNight'
+import { ScoreBoard } from './ScoreBoard'
 import { SecretAgents } from './SecretAgents'
 import { TitleScreen } from './TitleScreen'
 
@@ -55,9 +56,17 @@ export default function ScreenPage() {
     }
   }, [sound])
 
+  async function showScoreStep(scoreStep: number) {
+    if (!state || scoreStep < 0 || scoreStep > state.scores.rounds.length) return
+    // Сүлжээ түр тасарвал дэлгэц хэвээрээ үлдэнэ
+    await api('PATCH', '/admin/screen', { scoreStep }).catch(() => {})
+    refresh()
+  }
+
   async function move(step: number) {
     if (!state) return
-    const { questions, screen } = state
+    const { questions, screen, scores } = state
+    if (screen.mode === 'scores') return showScoreStep(scores.step + step)
     if (screen.mode === 'images') return slides.move(step)
     if (screen.mode !== 'vote' || !questions.length) return
     const index = questions.findIndex((q) => q.id === screen.questionId)
@@ -103,6 +112,7 @@ export default function ScreenPage() {
       <DubMenu dub={state?.dub} isOn={state?.screen.mode === 'dub'} onAction={dubAction} />
       <QuizNight step={state?.screen.quizStep} />
       <SecretAgents state={state} sound={sound} />
+      <ScoreBoard scores={state?.scores} isOn={state?.screen.mode === 'scores'} sound={sound} onStep={isPreview ? undefined : showScoreStep} />
       <TitleScreen mode={state?.screen.mode} />
       {!isPreview && <FullscreenButton />}
     </Page>
