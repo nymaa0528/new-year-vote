@@ -1,0 +1,304 @@
+import { randomInt } from 'node:crypto'
+import express from 'express'
+import QRCode from 'qrcode'
+import { SAVE_SETTING, settingsFrom } from './db.js'
+import { lotterySettings, saveLottery, saveTeams, writeRoster } from './lottery.js'
+import { dubState } from './media.js'
+import { RESULT_QUERIES, findQuestion, insertOptions, optionsOf, parseQuestion, questionsWithResults } from './questions.js'
+import { HttpError, lanAddress } from './util.js'
+
+const SCREEN_MODES = ['images', 'vote', 'final', 'draw', 'dub']
+const SPIN_MS = 13000 // тайзны хүрд эргэх хугацаа
+const STAGE_TIMEOUT_MS = 10_000
+const STAGE_SAVE_MS = 4000 // тайзны дэлгэц секунд тутам асуудаг тул төлөвийг нь бүр бичихгүй
+
+const screenMode = (setting) => (SCREEN_MODES.includes(setting('screen_mode')) ? setting('screen_mode') : 'images')
+const removesWinners = (setting) => setting('draw_remove', '1') === '1'
+
+/** Хүрдэн дээрх хүмүүс: сугалаа авсан, тохиргооноос хамаарч өмнө тодорсон хүнгүй */
+function drawPool(tickets, draws, setting) {
+  const drawn = new Set(removesWinners(setting) ? draws.map((d) => d.number) : [])
+  return tickets.filter((t) => t.number && !drawn.has(t.number)).sort((a, b) => a.number - b.number)
+}
+
+function drawState(tickets, draws, setting) {
+  const latest = draws.at(-1)
+  return {
+    spinMs: SPIN_MS,
+    removeWinners: removesWinners(setting),
+    pool: drawPool(tickets, draws, setting).map((t) => t.number),
+    current: latest && {
+      id: latest.id,
+      number: latest.number,
+      name: latest.name,
+      table: latest.table_no,
+      segments: JSON.parse(latest.segments),
+      ageMs: Date.now() - latest.created_at,
+    },
+    winners: draws.map((d) => ({ id: d.id, number: d.number, name: d.name, table: d.table_no })),
+  }
+}
+
+const qrCodes = new Map() // тайзны дэлгэц секунд тутам асуудаг тул дахин зурахгүй
+async function qrOf(url) {
+  if (!qrCodes.has(url)) qrCodes.set(url, await QRCode.toDataURL(url, { width: 800, margin: 2 }))
+  return qrCodes.get(url)
+}
+
+export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
+  const router = express.Router()
+
+  const voteUrl = (req) => {
+    if (publicUrl) return publicUrl
+    const isLocal = ['localhost', '127.0.0.1'].includes(req.hostname)
+    return isLocal ? `http://${lanAddress()}:${port}` : `${req.protocol}://${req.host}`
+  }
+
+  // Тайзны дэлгэц төлөвөө асуух бүрдээ дуу нь бэлэн эсэхээ мэдэгдэнэ
+  async function stageSound(reported, setting) {
+    const age = Date.now() - Number(setting('stage_seen_at', '0'))
+    const saved = age < STAGE_TIMEOUT_MS ? setting('stage_sound') : 'closed'
+    if (!['ready', 'locked'].includes(reported)) return saved
+    if (reported !== saved || age > STAGE_SAVE_MS) {
+      await db.writeAll([SAVE_SETTING, 'stage_sound', reported], [SAVE_SETTING, 'stage_seen_at', String(Date.now())])
+    }
+    return reported
+  }
+
+  router.get('/state', async (req, res) => {
+    const url = voteUrl(req)
+    const lotteryUrl = `${url.replace(/\/+$/, '')}/lottery`
+    const [settingRows, images, videos, draws, members, voters, ...resultRows] = await db.read(
+      ['SELECT * FROM settings'],
+      ['SELECT id, file FROM images ORDER BY id'],
+      ['SELECT id, name, file FROM videos ORDER BY id'],
+      ['SELECT * FROM draws ORDER BY id'],
+      [`SELECT m.id, m.name, m.table_no AS assignedTable, m.team, t.number, t.table_no AS "table", t.is_imposter AS isImposter
+        FROM members m LEFT JOIN tickets t ON t.member_id = m.id ORDER BY m.id`],
+      [`SELECT v.id, v.name, COUNT(a.question_id) AS answered
+        FROM voters v LEFT JOIN answers a ON a.voter_id = v.id GROUP BY v.id ORDER BY v.id`],
+      ...RESULT_QUERIES,
+    )
+    const setting = settingsFrom(settingRows)
+    const questions = questionsWithResults(resultRows)
+    // Сонгосон асуулт устсан бол эхнийхийг харуулна
+    const selected = (key) => (questions.find((q) => q.id === Number(setting(key, '0'))) ?? questions[0])?.id ?? null
+    const music = setting('music')
+    res.json({
+      url,
+      qr: await qrOf(url),
+      uploads: storage.kind,
+      lottery: {
+        url: lotteryUrl,
+        qr: await qrOf(lotteryUrl),
+        ...lotterySettings(setting),
+        members: members.map((m) => ({ ...m, isImposter: Boolean(m.isImposter) })),
+      },
+      questions,
+      voters,
+      images: images.map((i) => ({ id: i.id, url: `/images/${i.file}` })),
+      screen: { mode: screenMode(setting), questionId: selected('screen_question') },
+      draw: drawState(members, draws, setting),
+      dub: dubState(videos, setting),
+      final: {
+        questionId: selected('final_question'),
+        revealed: setting('final_revealed') === '1',
+        playing: setting('final_playing') === '1',
+      },
+      music: music && `/images/${music}`,
+      sound: {
+        volume: Number(setting('sound_volume', '80')),
+        tests: Number(setting('sound_tests', '0')),
+        stage: await stageSound(req.query.sound, setting),
+      },
+    })
+  })
+
+  router.patch('/screen', async (req, res) => {
+    const { mode, questionId, revealed, playing } = req.body ?? {}
+    if (mode !== undefined && !SCREEN_MODES.includes(mode)) throw new HttpError(400, 'Дэлгэцийн горим буруу байна.')
+
+    await db.transaction(async (tx) => {
+      const [settingRows, questions] = await tx.read(['SELECT * FROM settings'], ['SELECT id FROM questions ORDER BY id'])
+      const setting = settingsFrom(settingRows)
+      const before = screenMode(setting)
+      const after = mode ?? before
+      const changes = []
+      if (questionId !== undefined && !questions.some((q) => q.id === Number(questionId))) throw new HttpError(404, 'Асуулт олдсонгүй.')
+      const finalId = Number(after === 'final' && questionId !== undefined ? questionId : setting('final_question', '0'))
+      const question = questions.find((q) => q.id === finalId) ?? questions[0]
+
+      if (before === 'final' && after !== 'final') {
+        // Сүүлийн шагнал хүртэл гарсан бол (жишээ нь сургуулилт) дараагийн удаа эхнээс нь эхэлнэ
+        if (setting('final_revealed') === '1' && question?.id === questions.at(-1)?.id) changes.push(['final_question', '0'])
+      }
+      if (questionId !== undefined) changes.push([after === 'final' ? 'final_question' : 'screen_question', String(Number(questionId))])
+      if (after === 'final') {
+        if (!question) throw new HttpError(409, 'Эхлээд асуултаа нэмнэ үү.')
+        if (before !== 'final' || questionId !== undefined) {
+          // Шагнал бүр аягүй, ялагчаа нууж эхэлнэ. Ялагч өөрчлөгдөхгүйн тулд саналыг нь хаана.
+          changes.push(['final_revealed', ''], ['final_playing', ''])
+          await tx.run('UPDATE questions SET is_open = 0 WHERE id = ?', question.id)
+        } else if (revealed) {
+          if (!(await tx.get('SELECT 1 FROM answers WHERE question_id = ? LIMIT 1', question.id))) {
+            throw new HttpError(409, 'Энэ асуултад санал ирээгүй тул ялагч алга.')
+          }
+          changes.push(['final_revealed', '1'], ['final_playing', ''])
+        } else if (playing !== undefined) changes.push(['final_playing', playing ? '1' : ''])
+      }
+      if (before !== after) changes.push(['dub_playing', ''])
+      changes.push(['screen_mode', after])
+      await tx.writeAll(...changes.map(([key, value]) => [SAVE_SETTING, key, value]))
+    })
+    res.json({ ok: true })
+  })
+
+  router.patch('/sound', async (req, res) => {
+    const { volume } = req.body ?? {}
+    if (!Number.isInteger(volume) || volume < 0 || volume > 100) throw new HttpError(400, 'Дууны хэмжээ 0-100 байна.')
+    await db.run(SAVE_SETTING, 'sound_volume', String(volume))
+    res.json({ ok: true })
+  })
+
+  router.post('/sound/test', async (req, res) => {
+    await db.run(`INSERT INTO settings VALUES ('sound_tests', '1')
+      ON CONFLICT (key) DO UPDATE SET value = CAST(CAST(value AS INTEGER) + 1 AS TEXT)`)
+    res.json({ ok: true })
+  })
+
+  // ---------- Асуулт ----------
+  router.post('/questions', async (req, res) => {
+    const { title, text, options } = parseQuestion(req.body)
+    const id = await db.transaction(async (tx) => {
+      const { id } = await tx.run('INSERT INTO questions (title, text) VALUES (?, ?)', title, text)
+      await tx.writeAll(...insertOptions(id, options))
+      return id
+    })
+    res.status(201).json({ id })
+  })
+
+  router.put('/questions/:id', async (req, res) => {
+    const { title, text, options } = parseQuestion(req.body)
+    const before = await db.transaction(async (tx) => {
+      const current = await findQuestion(tx, req.params.id)
+      const existing = await optionsOf(tx, current.id)
+      const changes = [['UPDATE questions SET title = ?, text = ? WHERE id = ?', title, text, current.id]]
+      if (await tx.get('SELECT 1 FROM answers WHERE question_id = ? LIMIT 1', current.id)) {
+        // Санал орсны дараа зөвхөн шагналын нэр, зургийг солино
+        const isSame = text === current.text && options.length === existing.length && options.every((o, i) => o.text === existing[i].text)
+        if (!isSame) throw new HttpError(409, 'Санал орсон асуулт, хариултын бичгийг засах боломжгүй.')
+        changes.push(...options.map((o, i) => ['UPDATE options SET image = ?, team = ? WHERE id = ?', o.image, o.team, existing[i].id]))
+      } else {
+        changes.push(['DELETE FROM options WHERE question_id = ?', current.id], ...insertOptions(current.id, options))
+      }
+      await tx.writeAll(...changes)
+      return existing
+    })
+    const kept = new Set(options.map((o) => o.image))
+    await storage.remove(before.map((o) => o.image).filter((image) => !kept.has(image)))
+    res.json({ ok: true })
+  })
+
+  router.patch('/questions/:id', async (req, res) => {
+    const { id } = await findQuestion(db, req.params.id)
+    await db.run('UPDATE questions SET is_open = ? WHERE id = ?', req.body?.isOpen ? 1 : 0, id)
+    res.json({ ok: true })
+  })
+
+  router.delete('/questions/:id', async (req, res) => {
+    const { id } = await findQuestion(db, req.params.id)
+    const options = await optionsOf(db, id)
+    await db.writeAll(
+      ['DELETE FROM answers WHERE question_id = ?', id],
+      ['DELETE FROM options WHERE question_id = ?', id],
+      ['DELETE FROM questions WHERE id = ?', id],
+    )
+    await storage.remove(options.map((o) => o.image))
+    res.json({ ok: true })
+  })
+
+  router.delete('/voters/:id', async (req, res) => {
+    const id = Number(req.params.id) || 0
+    await db.writeAll(['DELETE FROM answers WHERE voter_id = ?', id], ['DELETE FROM voters WHERE id = ?', id])
+    res.json({ ok: true })
+  })
+
+  // ---------- Сугалаа ----------
+  router.put('/lottery', async (req, res) => {
+    await db.transaction(async (tx) => {
+      await saveLottery(tx, req.body ?? {})
+      await writeRoster(tx, rosterPath)
+    })
+    res.json({ ok: true })
+  })
+
+  router.put('/teams', async (req, res) => {
+    await db.transaction(async (tx) => {
+      await saveTeams(tx, Array.isArray(req.body?.teams) ? req.body.teams : [])
+      await writeRoster(tx, rosterPath)
+    })
+    res.json({ ok: true })
+  })
+
+  // Буруу нэр сонгосон хүний дугаарыг цуцалж, дахин авах боломж олгоно
+  router.delete('/lottery/tickets/:memberId', async (req, res) => {
+    await db.transaction(async (tx) => {
+      const ticket = await tx.get('SELECT * FROM tickets WHERE member_id = ?', Number(req.params.memberId) || 0)
+      if (!ticket) throw new HttpError(404, 'Сугалаа олдсонгүй.')
+      await tx.run('DELETE FROM tickets WHERE member_id = ?', ticket.member_id)
+      if (ticket.is_imposter) {
+        // Тухайн ширээнд дараагийн бүртгүүлэх хүн imposter болно
+        await tx.run('UPDATE table_slots SET slot = (SELECT COUNT(*) + 1 FROM tickets WHERE table_no = ?) WHERE table_no = ?',
+          ticket.table_no, ticket.table_no)
+      }
+    })
+    res.json({ ok: true })
+  })
+
+  router.delete('/lottery/tickets', async (req, res) => {
+    await db.writeAll(['DELETE FROM draws'], ['DELETE FROM tickets'], ['DELETE FROM table_slots'])
+    res.json({ ok: true })
+  })
+
+  // ---------- Азтан ----------
+  // Азтныг серверт сонгох тул хэдэн дэлгэц нээлттэй байсан ч ижил гарна
+  router.post('/draws', async (req, res) => {
+    const number = await db.transaction(async (tx) => {
+      const [settingRows, draws, tickets] = await tx.read(
+        ['SELECT * FROM settings'],
+        ['SELECT * FROM draws ORDER BY id'],
+        ['SELECT t.number, t.table_no, m.name FROM tickets t JOIN members m ON m.id = t.member_id'],
+      )
+      const latest = draws.at(-1)
+      if (latest && Date.now() - latest.created_at < SPIN_MS) throw new HttpError(409, 'Хүрд эргэж байна. Зогстол хүлээнэ үү.')
+      const pool = drawPool(tickets, draws, settingsFrom(settingRows))
+      if (!pool.length) throw new HttpError(409, 'Тодруулах дугаар үлдээгүй байна.')
+      const picked = pool[randomInt(pool.length)]
+      await tx.writeAll(
+        ['INSERT INTO draws (number, name, table_no, segments, created_at) VALUES (?, ?, ?, ?, ?)',
+          picked.number, picked.name, picked.table_no, JSON.stringify(pool.map((t) => t.number)), Date.now()],
+        [SAVE_SETTING, 'screen_mode', 'draw'],
+      )
+      return picked.number
+    })
+    res.status(201).json({ number })
+  })
+
+  router.patch('/draws', async (req, res) => {
+    await db.run(SAVE_SETTING, 'draw_remove', req.body?.removeWinners ? '1' : '')
+    res.json({ ok: true })
+  })
+
+  // Азтан ирээгүй бол хасаад дахин эргүүлнэ: хассан хүн дахин хүрдэн дээр гарна
+  router.delete('/draws/:id', async (req, res) => {
+    await db.run('DELETE FROM draws WHERE id = ?', Number(req.params.id) || 0)
+    res.json({ ok: true })
+  })
+
+  router.delete('/draws', async (req, res) => {
+    await db.run('DELETE FROM draws')
+    res.json({ ok: true })
+  })
+
+  return router
+}

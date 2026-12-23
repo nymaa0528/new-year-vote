@@ -4,12 +4,15 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { createApp } from './server.js'
+import { createApp } from '../server/app.js'
 
 const imagesDir = mkdtempSync(join(tmpdir(), 'new-year-vote-'))
+const dbDir = mkdtempSync(join(tmpdir(), 'new-year-vote-db-'))
+let dbCount = 0
+const tempDb = () => join(dbDir, `${++dbCount}.db`)
 let server, base
 before(async () => {
-  const { app } = createApp({ adminPassword: 'nuuts-ug', imagesDir })
+  const { app } = await createApp({ adminPassword: 'nuuts-ug', imagesDir, dbPath: tempDb() })
   server = app.listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   base = `http://localhost:${server.address().port}/api`
@@ -17,6 +20,7 @@ before(async () => {
 after(() => {
   server.close()
   rmSync(imagesDir, { recursive: true })
+  rmSync(dbDir, { recursive: true })
 })
 
 const opts = (...texts) => texts.map((text) => ({ text }))
@@ -200,7 +204,7 @@ test('дууг удирдлагаас тохируулж, тайзны дэлг�
   assert.deepEqual(await sound(), { volume: 0, tests: 1, stage: 'locked' })
 })
 
-test('өмнөх хувилбарын өгөгдлийн санг хэвээр нь нээнэ', () => {
+test('өмнөх хувилбарын өгөгдлийн санг хэвээр нь нээнэ', async () => {
   const dbPath = join(imagesDir, 'old.db')
   const old = new DatabaseSync(dbPath)
   old.exec(`
@@ -209,8 +213,8 @@ test('өмнөх хувилбарын өгөгдлийн санг хэвээр �
     INSERT INTO questions (text) VALUES ('Хуучин асуулт');
   `)
   old.close()
-  createApp({ dbPath, imagesDir })
-  createApp({ dbPath, imagesDir }) // дахин асаахад багана давхардахгүй
+  await createApp({ dbPath, imagesDir })
+  await createApp({ dbPath, imagesDir }) // дахин асаахад багана давхардахгүй
   const db = new DatabaseSync(dbPath)
   assert.deepEqual({ ...db.prepare('SELECT text, title FROM questions').get() }, { text: 'Хуучин асуулт', title: null })
   db.close()
@@ -402,7 +406,7 @@ test('гишүүд, баг, сугалааны тохиргоо JSON файлд 
   const dir = mkdtempSync(join(tmpdir(), 'new-year-vote-'))
   const rosterPath = join(dir, 'members.json')
   const run = async (dbPath, fn) => {
-    const { app } = createApp({ adminPassword: 'nuuts-ug', imagesDir: dir, rosterPath, dbPath })
+    const { app } = await createApp({ adminPassword: 'nuuts-ug', imagesDir: dir, rosterPath, dbPath })
     const own = app.listen(0)
     await new Promise((resolve) => own.once('listening', resolve))
     const main = base
@@ -422,7 +426,7 @@ test('гишүүд, баг, сугалааны тохиргоо JSON файлд 
     members: [{ name: 'Ану', table: 2, team: 'ET1' }, { name: 'Болд', table: null, team: null }],
   }
   try {
-    await run(':memory:', async (admin) => {
+    await run(tempDb(), async (admin) => {
       const members = expected.members.map(({ name, table }) => ({ name, table }))
       assert.equal((await admin('PUT', '/admin/lottery', { ...expected, members })).status, 200)
       assert.equal((await admin('PUT', '/admin/teams', { teams: [{ name: 'ET1', members: ['Ану'] }] })).status, 200)
@@ -491,10 +495,60 @@ test('videos хавтсан дахь бичлэг эхлэхэд нэг л уд�
   writeFileSync(join(videosDir, 'Кино.mp4'), 'mp4')
   writeFileSync(join(videosDir, 'notes.txt'), 'бичлэг биш')
   const dbPath = join(dir, 'vote.db')
-  for (let start = 0; start < 2; start++) createApp({ dbPath, imagesDir: dir, videosDir })
+  for (let start = 0; start < 2; start++) await createApp({ dbPath, imagesDir: dir, videosDir })
   const rows = new DatabaseSync(dbPath).prepare('SELECT name, file FROM videos').all()
   assert.deepEqual(rows.map((v) => v.name), ['Кино'])
   assert.equal(readFileSync(join(dir, rows[0].file), 'utf8'), 'mp4')
   rmSync(dir, { recursive: true })
   rmSync(videosDir, { recursive: true })
+})
+
+test('зэрэг дугаар авахад давхцахгүй, нэг нэрээр нэг л хүн авна', async () => {
+  const admin = await adminDevice()
+  await admin('DELETE', '/admin/lottery/tickets')
+  const people = Array.from({ length: 20 }, (_, i) => ({ name: `Зэрэг ${i + 1}`, table: (i % 4) + 1 }))
+  const settings = { tables: 4, imposterText: 'Нууц', greeting: 'Мэнд', members: people }
+  assert.equal((await admin('PUT', '/admin/lottery', settings)).status, 200)
+  const { members } = (await device()('GET', '/lottery')).body
+
+  const tickets = await Promise.all(members.map((m) => device()('POST', '/lottery', { memberId: m.id })))
+  assert.ok(tickets.every((t) => t.status === 200))
+  assert.equal(new Set(tickets.map((t) => t.body.ticket.number)).size, 20)
+  for (const table of [1, 2, 3, 4]) {
+    assert.equal(tickets.filter((t) => t.body.ticket.table === table && t.body.ticket.isImposter).length, 1)
+  }
+
+  await admin('DELETE', '/admin/lottery/tickets')
+  const sameName = await Promise.all(Array.from({ length: 5 }, () => device()('POST', '/lottery', { memberId: members[0].id })))
+  assert.deepEqual(sameName.map((t) => t.status).sort(), [200, 409, 409, 409, 409])
+})
+
+test('зэрэг дарсан ч санал нэг л удаа тоологдоно', async () => {
+  const admin = await adminDevice()
+  const { id } = (await admin('POST', '/admin/questions', { text: 'Зэрэг санал?', options: opts('А', 'Б') })).body
+  const { members } = (await device()('GET', '/me')).body
+  const total = async () => (await admin('GET', '/admin/state')).body.questions.find((q) => q.id === id).total
+
+  const phone = device()
+  const { pending } = (await phone('POST', '/join', { memberId: members[0].id })).body
+  const [a, b] = pending.find((q) => q.id === id).options
+  const taps = await Promise.all([a, b, a, b].map((o) => phone('POST', '/vote', { questionId: id, optionId: o.id })))
+  assert.deepEqual(taps.map((t) => t.status).sort(), [200, 409, 409, 409])
+  assert.equal(await total(), 1)
+
+  const phones = members.slice(1, 9).map((m) => ({ m, phone: device() }))
+  await Promise.all(phones.map(({ m, phone }) => phone('POST', '/join', { memberId: m.id })))
+  const votes = await Promise.all(phones.map(({ phone }) => phone('POST', '/vote', { questionId: id, optionId: a.id })))
+  assert.ok(votes.every((v) => v.status === 200))
+  assert.equal(await total(), 9)
+
+  // Нэг нэрээр хоёр утас зэрэг бүртгүүлэхэд нэг нь л орно
+  const joins = await Promise.all([device(), device()].map((d) => d('POST', '/join', { memberId: members[10].id })))
+  assert.deepEqual(joins.map((j) => j.status).sort(), [200, 409])
+})
+
+test('хоёр админ зэрэг дарахад хүрд нэг л удаа эргэнэ', async () => {
+  const admin = await adminDevice()
+  const spins = await Promise.all(Array.from({ length: 4 }, () => admin('POST', '/admin/draws')))
+  assert.deepEqual(spins.map((s) => s.status).sort(), [201, 409, 409, 409])
 })

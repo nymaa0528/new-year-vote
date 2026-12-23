@@ -7,8 +7,8 @@ export function createSound() {
   const master = ctx.createGain()
   master.connect(ctx.destination)
   let musicUrl = ''
-  let music = Promise.resolve(null)
-  let playing = null
+  let music: Promise<AudioBuffer | null> = Promise.resolve(null)
+  let playing: { source: AudioBufferSourceNode; gain: GainNode } | null = null
   let turn = 0
 
   /** 4 секундын давтагдах бөмбөрийн чимээ */
@@ -47,7 +47,7 @@ export function createSound() {
     filter.type = 'lowpass'
     filter.frequency.value = 2600
     filter.connect(out).connect(master)
-    const note = (frequency, at, length) => {
+    const note = (frequency: number, at: number, length: number) => {
       for (const detune of [-6, 6]) {
         const osc = ctx.createOscillator()
         const gain = ctx.createGain()
@@ -80,7 +80,7 @@ export function createSound() {
   }
 
   /** 5 секундын олон хүний алга ташилт: хүн бүр өөрийн хэмнэлээр ташина */
-  let claps = null
+  let claps: AudioBuffer | null = null
   function clapBuffer() {
     const rate = ctx.sampleRate
     const buffer = ctx.createBuffer(1, rate * 5, rate)
@@ -102,7 +102,7 @@ export function createSound() {
   }
 
   /** Алга ташилт: хурдан эхэлж, сүүлдээ аажмаар намдана */
-  function applause(seconds, level) {
+  function applause(seconds: number, level: number) {
     if (ctx.state !== 'running') return
     claps ??= clapBuffer()
     const at = ctx.currentTime
@@ -129,8 +129,8 @@ export function createSound() {
     applause: () => applause(3, 0.7),
     isLocked: () => ctx.state !== 'running',
     stop,
-    setVolume: (percent) => master.gain.setTargetAtTime(percent / 100, ctx.currentTime, 0.05),
-    load(url) {
+    setVolume: (percent: number) => master.gain.setTargetAtTime(percent / 100, ctx.currentTime, 0.05),
+    load(url: string) {
       if (url === musicUrl) return
       musicUrl = url
       music = url
@@ -178,3 +178,9 @@ export function createSound() {
     },
   }
 }
+
+export type Sound = ReturnType<typeof createSound>
+
+let shared: Sound | null = null
+/** Хуудсанд ганц AudioContext байна */
+export const getSound = () => (shared ??= createSound())

@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState } from 'react'
+import { Fireworks } from '../../components/Fireworks'
+import { Page } from '../../components/Page'
+import { WreathCount } from '../../components/Wreath'
+import { api, statusOf } from '../../lib/api'
+import { isFullscreenKey, toggleFullscreen, useAdminState, useKeydown, useTitle } from '../../lib/hooks'
+import { getSound } from '../../lib/sound'
+import type { AdminState } from '../../lib/types'
+import { AwardCeremony } from './AwardCeremony'
+import { DubPlayer } from './DubPlayer'
+import { PrizeWheel } from './PrizeWheel'
+
+const SLIDE_MS = 10_000
+const isPreview = self !== top // удирдлагын жижиг харагдацад дуу, товч хэрэггүй
+
+export default function ScreenPage() {
+  useTitle('Тайзны дэлгэц')
+  const [sound] = useState(() => (isPreview ? null : getSound()))
+  const { state, refresh } = useAdminState(
+    1000,
+    (error) => {
+      if (statusOf(error) === 401) location.href = '/admin'
+    },
+    () => (sound ? `/admin/state?sound=${sound.isLocked() ? 'locked' : 'ready'}` : '/admin/state'),
+  )
+  const slides = useSlides(state?.images)
+
+  const volume = state?.sound.volume
+  const tests = state?.sound.tests
+  const seenTests = useRef<number | null>(null)
+  useEffect(() => {
+    if (volume !== undefined) sound?.setVolume(volume)
+  }, [sound, volume])
+  useEffect(() => {
+    if (tests === undefined) return
+    if (seenTests.current !== null && tests > seenTests.current) sound?.test()
+    seenTests.current = tests
+  }, [sound, tests])
+
+  // Аль ч даралт дууг нээнэ, тэр дундаа “Бүтэн дэлгэц болгох”
+  useEffect(() => {
+    const unlock = () => void sound?.unlock()
+    for (const type of ['pointerdown', 'keydown']) addEventListener(type, unlock)
+    return () => {
+      for (const type of ['pointerdown', 'keydown']) removeEventListener(type, unlock)
+    }
+  }, [sound])
+
+  async function move(step: number) {
+    if (!state) return
+    const { questions, screen } = state
+    if (screen.mode === 'images') return slides.move(step)
+    if (screen.mode !== 'vote' || !questions.length) return
+    const index = questions.findIndex((q) => q.id === screen.questionId)
+    const questionId = questions[(index + step + questions.length) % questions.length].id
+    // Сүлжээ түр тасарвал дэлгэц хэвээрээ үлдэнэ
+    await api('PATCH', '/admin/screen', { questionId }).catch(() => {})
+    refresh()
+  }
+  useKeydown((event) => {
+    if (event.code === 'ArrowRight') move(1)
+    if (event.code === 'ArrowLeft') move(-1)
+    if (isFullscreenKey(event)) toggleFullscreen()
+  })
+
+  return (
+    <Page className="screen" mode={state?.screen.mode}>
+      <VotePanel state={state} />
+      <div className="slides">
+        {state && (state.images.length
+          ? state.images.map(({ id, url }, i) => (
+              // Босоо зургийг тайрахгүй, хоосон зайг нь бүдгэрүүлсэн хувилбараар дүүргэнэ
+              <figure key={id} className={i === slides.index ? 'on' : ''}><img className="blur" src={url} alt="" /><img src={url} alt="" /></figure>
+            ))
+          : <figure className="greeting on"><img src="/logo-light.png" alt="Nasha Tech" /><h1>Шинэ жилийн мэнд хүргэе</h1></figure>)}
+      </div>
+      <AwardCeremony state={state} sound={sound} />
+      <PrizeWheel draw={state?.draw} sound={sound} />
+      <DubPlayer state={state} isPreview={isPreview} />
+      {!isPreview && <button className="fullscreen" onClick={toggleFullscreen}>Бүтэн дэлгэц болгох</button>}
+    </Page>
+  )
+}
+
+function useSlides(images: AdminState['images'] = []) {
+  const key = images.map((i) => i.id).join()
+  const count = images.length
+  const [position, setPosition] = useState({ key, index: 0 })
+  const [restarts, setRestarts] = useState(0)
+  const index = position.key === key ? position.index : 0
+  const show = (step: number) =>
+    setPosition((p) => ({ key, index: count ? ((p.key === key ? p.index : 0) + step + count) % count : 0 }))
+  const latest = useRef(show)
+  useEffect(() => {
+    latest.current = show
+  })
+  useEffect(() => {
+    const timer = setInterval(() => latest.current(1), SLIDE_MS)
+    return () => clearInterval(timer)
+  }, [restarts])
+  return {
+    index,
+    move(step: number) {
+      show(step)
+      setRestarts((n) => n + 1)
+    },
+  }
+}
+
+function VotePanel({ state }: { state: AdminState | null }) {
+  const question = state?.questions.find((q) => q.id === state.screen.questionId)
+  // Дүнг энд харуулахгүй, зөвхөн эцсийн дүнд гаргана
+  const isEnded = Boolean(question && !question.isOpen && question.total > 0)
+  return (
+    <main>
+      <section className="scan">
+        <img className="logo" src="/logo.png" alt="Nasha Tech" />
+        <p>Утасныхаа камераар уншуулж санал өгнө үү</p>
+        <img className="qr" src={state?.qr} alt="Санал өгөх хуудасны QR код" />
+      </section>
+      <section className="stage">
+        <Fireworks active={state?.screen.mode === 'vote' && Boolean(question) && !isEnded} />
+        <h1>{question ? question.text : state && 'Санал хураалт удахгүй эхэлнэ'}</h1>
+        <div className="stage-body">
+          {question && (
+            <div className="live">
+              <WreathCount count={question.total} label="хүн өгсөн байна" />
+              <p>{isEnded ? 'Санал хураалт дууслаа' : 'Санал хураалт явагдаж байна'}</p>
+            </div>
+          )}
+        </div>
+      </section>
+    </main>
+  )
+}

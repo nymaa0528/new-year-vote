@@ -1,0 +1,113 @@
+/* ---------- Эцсийн дүн: шагнал гардуулах ёслол ---------- */
+/* Хар тайз, алтан гэрэл, ард нь цом. Бичиг нь зайтай тавьсан алтан том үсэг. */
+.final {
+  --gold-hi: #fff1c1; --gold: #d9ad48; --gold-deep: #7d5a14; --stage: #0a0806;
+  --slant: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+  position: fixed; inset: 0; overflow: hidden; opacity: 0; visibility: hidden; transition: opacity .9s, visibility .9s;
+  background:
+    radial-gradient(ellipse 34% 90% at 50% -12%, #ffe9b033, transparent 70%),
+    conic-gradient(from 168deg at 18% -10%, transparent, #ffe2a01c 6deg, transparent 14deg),
+    conic-gradient(from 178deg at 82% -10%, transparent, #ffe2a01c 6deg, transparent 14deg),
+    radial-gradient(ellipse 70% 22% at 50% 104%, #d9ad482e, transparent 70%),
+    var(--stage);
+  color: #fff;
+}
+[data-mode=final] .final { opacity: 1; visibility: visible; }
+.final canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; }
+.trophy { position: absolute; left: 50%; bottom: -3vh; height: 103vh; translate: -50% 0; opacity: .28; filter: drop-shadow(0 0 5vh #d9ad4866); transition: opacity 1.4s, filter 1.4s; }
+.crowned .trophy { opacity: .45; filter: drop-shadow(0 0 9vh #ffd35caa); }
+/* Цомын гэрэл зураг дэвсгэр болно: зүүн цайвар талыг нь бараан болгож, бичиг тод харагдана */
+.final::before { content: ''; position: absolute; inset: 0; opacity: 0; transition: opacity 1.4s, filter 1.4s; }
+.has-photo::before {
+  opacity: .75; filter: brightness(.55);
+  background: linear-gradient(90deg, #000d, #0006 45%, #0000 70%), radial-gradient(ellipse at 50% 40%, transparent 40%, #000c), url(/trophy.jpg) center 30% / cover;
+}
+/* display: none биш: самбарын жижиг цом алтан өнгөө энэ зургаас авдаг */
+.has-photo .trophy { visibility: hidden; }
+.has-photo.crowned::before { opacity: 1; filter: brightness(.7); }
+/* Ганц ялагч зүүн талд, дэвсгэр зургийн хурц цом баруун талд нь харагдана */
+.has-photo .solo-winner { padding: 0 52vw 0 4vw; }
+.has-photo .solo-winner h2, .has-photo .solo-winner .award-name { max-width: 44vw; }
+.has-photo .board { background: linear-gradient(118deg, transparent 38%, #ffe7a012 38% 40%, transparent 40% 68%, #ffe7a00c 68% 69%, transparent 69%), radial-gradient(ellipse 80% 75% at 45% 45%, #45320fd9, #120c05f2 75%); }
+.dark .trophy { opacity: 0; transition: none; }
+.final-content { position: absolute; inset: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; }
+
+/* Алтан бичиг */
+.namecard h2, .namecard p, .award-mark h1, .laureates h2, .award-name, .initial {
+  margin: 0; font-weight: 500; text-transform: uppercase; color: transparent;
+  background: linear-gradient(180deg, #fbe7a6, var(--gold) 55%, #9c7420); -webkit-background-clip: text; background-clip: text;
+}
+
+/* 1. Хар дэлгэц дээр нэр */
+.namecard { flex-direction: column; gap: 2.2vh; background: #000; }
+.namecard h2 { max-width: 90vw; font-size: clamp(2.2rem, 5.6vw, 7.5rem); letter-spacing: .14em; line-height: 1.1; animation: fade-in .9s both; }
+.namecard p { max-width: 90vw; font-size: clamp(1rem, 2.4vw, 3.2rem); letter-spacing: .16em; animation: fade-in .9s .35s both; }
+
+/* 2. Бүтэн дэлгэцийн зураг: хоосон зайг бүдгэрүүлсэн хувилбараар дүүргэнэ */
+.photo-layer { position: absolute; inset: 0; background: #000; }
+.photo-layer .fill { position: absolute; inset: -5%; width: 110%; height: 110%; object-fit: cover; filter: blur(40px) brightness(.45); }
+.photo-layer .whole { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.photo-layer .initial { display: grid; place-content: center; font-size: 50vh; }
+
+/* Налуу алтан зурвас: шүүрдэх хөдөлгөөн */
+.wipe { animation: wipe 1s cubic-bezier(.65, 0, .35, 1) both; }
+.wipe-band {
+  position: absolute; z-index: 2; top: -10%; bottom: -10%; width: 7vw; transform: skewX(-28deg); pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--gold) 25%, var(--gold-hi) 50%, var(--gold) 75%, transparent);
+  animation: band 1s cubic-bezier(.65, 0, .35, 1) both, gone 0s 1s forwards;
+}
+@keyframes wipe { from { clip-path: polygon(0 0, 0 0, -30% 100%, -30% 100%); } to { clip-path: polygon(0 0, 130% 0, 100% 100%, -30% 100%); } }
+@keyframes gone { to { visibility: hidden; } }
+@keyframes band { from { left: calc(-15% - 3.5vw); } to { left: calc(115% - 3.5vw); } }
+
+/* 3. Бүгд хамт: налуу алтан хүрээ, доор нь нэрийн самбар */
+.board {
+  flex-direction: row; gap: 2.5vw; padding: 5vh 4vw;
+  background:
+    linear-gradient(118deg, transparent 38%, #ffe7a012 38% 40%, transparent 40% 68%, #ffe7a00c 68% 69%, transparent 69%),
+    radial-gradient(ellipse 80% 75% at 45% 45%, #45320f, #120c05 75%);
+}
+.rows { display: flex; flex-direction: column; gap: 3.5vh; }
+.board ul { display: flex; justify-content: center; gap: 1.4vw; }
+.board ul:nth-child(even) { translate: -3vw 0; }
+.board li {
+  --tw: min(calc((68vw - (var(--cols) - 1) * 1.4vw) / var(--cols)), calc((80vh / var(--rows) - 9vh) * 4 / 3));
+  width: var(--tw); display: grid; gap: 1.2vh; animation: rise .8s calc(.2s + var(--i) * .12s) both; transition: opacity .8s, filter .8s;
+}
+.instant li { animation: none; }
+.frame { aspect-ratio: 4 / 3; padding: 3px; clip-path: var(--slant); background: linear-gradient(135deg, var(--gold-hi), var(--gold) 40%, var(--gold-deep)); transition: background .6s, padding .6s; }
+.frame .shot { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; clip-path: var(--slant); background: #1b1408; }
+/* Зураггүй бол хар дэвсгэр дээр алтан эхний үсэг */
+.frame .initial { background: linear-gradient(180deg, #fbe7a6, var(--gold) 55%, #9c7420), linear-gradient(#1b1408, #1b1408); -webkit-background-clip: text, border-box; background-clip: text, border-box; }
+.frame .shot.initial { display: grid; place-content: center; font-size: calc(var(--tw) * .32); }
+.board p {
+  margin: 0 4% 0 0; padding: .9vh 1.4vw; clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%);
+  background: linear-gradient(#2c200c, #120c05); border-top: 2px solid var(--gold); border-bottom: 2px solid var(--gold);
+  color: #f3dc9a; font-size: clamp(.8rem, calc(var(--tw) * .065), 1.7rem); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.award-mark { width: 17vw; display: grid; justify-items: center; gap: 2.5vh; animation: fade-in 1s .2s both; }
+.award-mark .mark.photo { width: auto; height: 42vh; -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 55%, transparent); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 55%, transparent); }
+.award-mark .mark { height: 30vh; filter: drop-shadow(0 0 3vh #d9ad4877); }
+.award-mark h1 { font-size: clamp(1.2rem, 2.3vw, 3.2rem); letter-spacing: .1em; line-height: 1.2; }
+/* Ялагчийн хүрээ цагаанаар гэрэлтэнэ */
+.board .chosen { filter: drop-shadow(0 0 1.6vh #fff) drop-shadow(0 0 5vh #ffe7a0); }
+.board .chosen .frame { padding: 6px; background: #fff; }
+.board .out { opacity: .2; filter: grayscale(1); }
+
+/* 4. Ялагч */
+.laureate-layer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; }
+.laureates { display: flex; justify-content: center; gap: 3vw; }
+.laureates li { display: grid; justify-items: center; gap: 3vh; }
+.laureates .frame { aspect-ratio: auto; clip-path: none; padding: 3px; box-shadow: 0 0 0 1px var(--gold-hi), 0 0 14vh #ffd35c77; }
+.laureates .whole { display: block; height: min(58vh, 120vw / var(--n) / 1.4); width: auto; max-width: calc(84vw / var(--n)); object-fit: cover; object-position: 50% 25%; }
+.laureates .initial { display: grid; place-content: center; width: min(44vh, 84vw / var(--n)); font-size: 30vh; }
+.laureates h2 { max-width: calc(90vw / var(--n)); font-size: clamp(1.8rem, min(5vw, 10vw / var(--n)), 6.5rem); letter-spacing: .1em; line-height: 1.1; }
+.award-name { font-size: clamp(1rem, 2vw, 2.6rem); letter-spacing: .18em; }
+.live .laureates h2 { animation: fade-in 1s .9s both; }
+.live .award-name { animation: fade-in 1s 1.3s both; }
+
+@keyframes fade-in { from { opacity: 0; transform: translateY(1.2vh); } }
+@keyframes title-in { from { opacity: 0; transform: scale(.5); } }
+@keyframes rise { from { opacity: 0; transform: translateY(8vh); } }
+:root:fullscreen [data-mode=final] { cursor: none; }
+@media (prefers-reduced-motion: reduce) { .final, .final * { transition: none; animation: none !important; } }

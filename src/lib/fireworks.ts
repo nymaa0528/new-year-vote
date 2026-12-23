@@ -1,24 +1,27 @@
 const COLORS = ['#ff5a6e', '#ffd35c', '#63d0f5', '#7be08a', '#ffffff', '#ff9d3c']
 const LAUNCH_MS = 750
 
+type Rocket = { x: number; y: number; targetY: number; speed: number; color: string }
+type Spark = { x: number; y: number; vx: number; vy: number; life: number; color: string }
+
 /** Canvas-ийн төвийг тойруулан салют буудна */
-export function fireworks(canvas, colors = COLORS) {
-  const ctx = canvas.getContext('2d')
+export function fireworks(canvas: HTMLCanvasElement, colors = COLORS) {
+  const ctx = canvas.getContext('2d')!
   let frame = 0
   let last = 0
   let nextLaunch = 0
   let angle = -Math.PI / 2
-  let rockets = []
-  let sparks = []
+  let rockets: Rocket[] = []
+  let sparks: Spark[] = []
 
-  function launch(w, h) {
+  function launch(w: number, h: number) {
     angle += 0.9 // дараагийн салют тойргийн дараагийн цэгт дэлбэрнэ
     const x = w / 2 + Math.cos(angle) * w * 0.38
     const y = h * 0.42 + Math.sin(angle) * h * 0.3
     rockets.push({ x, y: h, targetY: y, speed: (h - y) / 0.8, color: colors[Math.floor(Math.random() * colors.length)] })
   }
 
-  function burst({ x, targetY, color }, h) {
+  function burst({ x, targetY, color }: Rocket, h: number) {
     for (let i = 0; i < 64; i++) {
       const direction = (i / 64) * Math.PI * 2
       const speed = h * (i % 2 ? 0.26 : 0.15) * (0.85 + Math.random() * 0.3)
@@ -26,7 +29,7 @@ export function fireworks(canvas, colors = COLORS) {
     }
   }
 
-  function tick(now) {
+  function tick(now: number) {
     frame = requestAnimationFrame(tick)
     const dt = Math.min((now - last) / 1000, 0.05)
     last = now
@@ -46,7 +49,7 @@ export function fireworks(canvas, colors = COLORS) {
       launch(w, h)
       nextLaunch = now + LAUNCH_MS
     }
-    const line = (x1, y1, x2, y2, color, alpha) => {
+    const line = (x1: number, y1: number, x2: number, y2: number, color: string, alpha: number) => {
       ctx.globalAlpha = alpha
       ctx.strokeStyle = color
       ctx.beginPath()

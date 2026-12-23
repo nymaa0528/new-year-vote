@@ -1,0 +1,44 @@
+/* ---------- Утас ---------- */
+/* Зураг нь fixed давхарга: урт хуудас гүйлгэхэд хөдлөхгүй */
+.vote, .screen, .admin-page { background: var(--night); color: var(--snow); }
+.vote::before, .screen::before, .admin-page::before { content: ''; position: fixed; inset: 0; z-index: -1; }
+.vote::before, .screen::before, .admin-page::before, .slides, .final {
+  background: url(/garland.svg) top center / 360px auto repeat-x, url(/scene-wide.svg) bottom center / cover no-repeat;
+}
+@media (max-aspect-ratio: 1/1) {
+  .vote::before, .admin-page::before { background-image: url(/garland.svg), url(/scene-phone.svg); }
+  /* Том лого чимэглэсэн модтой давхцахгүй */
+  .vote[data-view=join]::before { background-image: url(/garland.svg), url(/scene-wide.svg); }
+}
+.vote { min-height: 100dvh; }
+.vote main {
+  max-width: 520px; min-height: 100dvh; margin: auto; padding: 72px max(22px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+  display: flex; flex-direction: column; gap: 22px;
+}
+#app { flex: 1; display: flex; flex-direction: column; gap: 24px; }
+.vote h1 { font-size: 2rem; font-weight: 700; }
+.vote form { display: flex; flex-direction: column; gap: 20px; flex: 1; }
+.vote label.field { display: grid; gap: 8px; }
+.vote .primary { width: 100%; background: var(--brand); padding: 17px; font-size: 1.12rem; }
+/* Урт жагсаалттай үед ч товч, алдааны мэдээлэл дэлгэц дээр үлдэнэ */
+.submit-bar { position: sticky; bottom: max(16px, env(safe-area-inset-bottom)); z-index: 1; display: grid; gap: 10px; margin-top: auto; }
+.submit-bar .primary { box-shadow: 0 6px 22px #0a1d3599; }
+.submit-bar .error { padding: 10px 14px; border-radius: var(--radius-md); background: #6d1322; }
+.vote .error { color: var(--night-danger); }
+.vote .who { color: var(--night-text-soft); overflow-wrap: anywhere; }
+.vote input, .vote textarea { font-size: 1.12rem; padding: 15px 16px; border-color: transparent; }
+.choices { display: grid; gap: 8px; border: 0; margin: 0; padding: 0; }
+.choice {
+  display: flex; align-items: center; gap: 16px; padding: 15px 16px; cursor: pointer;
+  background: var(--night-surface); border: 1px solid var(--night-border); border-radius: var(--radius-md); font-size: 1.18rem; overflow-wrap: anywhere;
+}
+.choice input { position: absolute; opacity: 0; }
+.choice .ball { width: 32px; }
+.choice:not(:has(:checked)) .ball { aspect-ratio: 1; border-radius: 50%; background: none; box-shadow: inset 0 0 0 2px #a9c4d6; }
+.choice:has(:checked) { font-weight: 650; }
+.choice:has(:disabled) { opacity: .45; cursor: not-allowed; }
+.own-team { margin-left: auto; font-size: .85rem; white-space: nowrap; }
+.choice:has(:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
+.done { margin: 4vh 0 0; display: grid; gap: 18px; }
+.done .balls { --ball-size: 40px; flex-wrap: wrap; gap: 12px 8px; padding-top: 6px; }
+.done .balls i { width: 40px; }

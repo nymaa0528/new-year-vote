@@ -1,24 +1,30 @@
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { createApp, lanAddress } from './server.js'
+import { join } from 'node:path'
+import express from 'express'
+import { createApp } from './server/app.js'
+import { access, port, seedFiles, stores } from './server/config.js'
+import { lanAddress } from './server/util.js'
 
-const port = Number(process.env.PORT) || 3000
-const dataDir = new URL('./data/', import.meta.url)
-mkdirSync(dataDir, { recursive: true })
+const root = fileURLToPath(new URL('.', import.meta.url))
+mkdirSync(join(root, 'data'), { recursive: true })
 
-const { app, password } = createApp({
-  dbPath: new URL('vote.db', dataDir).pathname,
-  imagesDir: new URL('images', dataDir).pathname,
-  videosDir: fileURLToPath(new URL('videos', import.meta.url)),
-  rosterPath: new URL('members.json', import.meta.url).pathname,
-  adminPassword: process.env.ADMIN_PASSWORD,
-  publicUrl: process.env.PUBLIC_URL,
-  port,
-})
+// Алсын өгөгдлийн санд members.json-ийг зөвхөн `npm run seed` оруулна, эс бөгөөс /admin дээрх засварыг дарна
+const { app, password } = await createApp({ ...stores, ...(stores.dbUrl ? {} : seedFiles), ...access, port })
+
+if (process.argv.includes('--dev')) {
+  const { createServer } = await import('vite')
+  const vite = await createServer({ root, server: { middlewareMode: true } })
+  app.use(vite.middlewares)
+} else {
+  const dist = join(root, 'dist')
+  app.use(express.static(dist))
+  app.get('/{*page}', (req, res) => res.sendFile(join(dist, 'index.html')))
+}
 
 app.listen(port, () => {
   console.log(`
-  Санал өгөх:   ${process.env.PUBLIC_URL || `http://${lanAddress()}:${port}`}
+  Санал өгөх:   ${access.publicUrl || `http://${lanAddress()}:${port}`}
   Удирдлага:    http://localhost:${port}/admin
   Том дэлгэц:   http://localhost:${port}/screen
   Сугалаа:      http://localhost:${port}/lottery-screen

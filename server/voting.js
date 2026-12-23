@@ -1,0 +1,130 @@
+import { randomBytes } from 'node:crypto'
+import express from 'express'
+import { drawTicket, lotterySettings, ticketOf, ticketView } from './lottery.js'
+import { loadSettings } from './db.js'
+import { findQuestion, optionsOf } from './questions.js'
+import { HttpError, clean, keyOf, readCookie, setCookie } from './util.js'
+
+/** Багтай хүн өөрийн багийн хүнд санал өгөхгүй. Баггүй хүн хэнд ч өгнө. */
+const isOwnTeam = (voter, option) => Boolean(voter.team && option.team && keyOf(voter.team) === keyOf(option.team))
+
+const voterByToken = (db, token) =>
+  db.get('SELECT v.*, m.team FROM voters v LEFT JOIN members m ON m.id = v.member_id WHERE v.token = ?', token)
+
+/** Зочны хуудсууд: санал өгөх, сугалааны дугаар авах */
+export function guestRoutes(db) {
+  const router = express.Router()
+  const voterOf = async (req) => {
+    const token = readCookie(req, 'voter')
+    return token ? voterByToken(db, token) : undefined
+  }
+
+  const voterState = async (voter) => {
+    const [questions, options, [{ n: answered }]] = await db.read(
+      [`SELECT id, text FROM questions
+        WHERE is_open = 1 AND id NOT IN (SELECT question_id FROM answers WHERE voter_id = ?) ORDER BY id`, voter.id],
+      ['SELECT id, question_id, text, team FROM options ORDER BY id'],
+      ['SELECT COUNT(*) AS n FROM answers WHERE voter_id = ?', voter.id],
+    )
+    const pending = questions
+      .map((q) => ({
+        id: q.id,
+        text: q.text,
+        options: options.filter((o) => o.question_id === q.id).map((o) => ({ id: o.id, text: o.text, isOwnTeam: isOwnTeam(voter, o) })),
+      }))
+      // Бүх хариулт нь өөрийн багийнх бол санал өгөх боломжгүй тул алгасна
+      .filter((q) => !q.options.length || q.options.some((o) => !o.isOwnTeam))
+    return { name: voter.name, answered, pending }
+  }
+
+  /** Шинэ санал өгөгч бүртгэнэ. Нэр өөр утаснаас бүртгэгдсэн бол null. */
+  const addVoter = async (req, res, name, memberId) => {
+    const token = randomBytes(24).toString('hex')
+    const { changes } = await db.run(
+      'INSERT OR IGNORE INTO voters (name, name_key, token, member_id) VALUES (?, ?, ?, ?)', name, keyOf(name), token, memberId)
+    if (!changes) return null
+    setCookie(req, res, 'voter', token)
+    return voterByToken(db, token)
+  }
+
+  router.get('/me', async (req, res) => {
+    let voter = await voterOf(req)
+    // Энэ утсаар сугалаа авсан бол тэр нэрээр шууд нэвтэрнэ, дахин нэр сонгуулахгүй
+    const ticket = !voter && (await ticketOf(db, req))
+    if (ticket) voter = await addVoter(req, res, ticket.name, ticket.member_id)
+    if (voter) return res.json(await voterState(voter))
+    const members = await db.all(
+      'SELECT id, name FROM members WHERE id NOT IN (SELECT member_id FROM voters WHERE member_id IS NOT NULL) ORDER BY id')
+    res.json({ name: null, members })
+  })
+
+  router.post('/join', async (req, res) => {
+    const existing = await voterOf(req)
+    if (existing) return res.json(await voterState(existing))
+    const hasMembers = Boolean(await db.get('SELECT 1 FROM members LIMIT 1'))
+    const member = hasMembers && (await db.get('SELECT * FROM members WHERE id = ?', Number(req.body?.memberId) || 0))
+    if (hasMembers && !member) throw new HttpError(400, 'Нэрээ сонгоно уу.')
+    const name = member ? member.name : clean(req.body?.name)
+    if (name.length < 2) throw new HttpError(400, 'Нэрээ бичнэ үү.')
+    if (name.length > 50) throw new HttpError(400, 'Нэр 50 тэмдэгтээс урт байна.')
+    const voter = await addVoter(req, res, name, member ? member.id : null)
+    if (!voter) {
+      throw new HttpError(409, member
+        ? `${name} нэрээр өөр утаснаас бүртгүүлсэн байна. Буруу бол зохион байгуулагчид хандана уу.`
+        : `“${name}” нэр бүртгэгдсэн байна. Овгийнхоо эхний үсгийг нэмж бичнэ үү.`)
+    }
+    res.json(await voterState(voter))
+  })
+
+  router.post('/vote', async (req, res) => {
+    const voter = await voterOf(req)
+    if (!voter) throw new HttpError(401, 'Эхлээд нэрээ бичнэ үү.')
+    const question = await findQuestion(db, req.body?.questionId)
+    const closed = () => new HttpError(409, 'Энэ асуултын санал хураалт хаагдсан байна.')
+    if (!question.is_open) throw closed()
+
+    const options = await optionsOf(db, question.id)
+    let optionId = null
+    let text = null
+    if (options.length) {
+      const option = options.find((o) => o.id === req.body.optionId)
+      if (!option) throw new HttpError(400, 'Хариултаа сонгоно уу.')
+      if (isOwnTeam(voter, option)) throw new HttpError(400, 'Өөрийн багийн хүнд санал өгөх боломжгүй.')
+      optionId = option.id
+    } else {
+      text = clean(req.body.text)
+      if (!text) throw new HttpError(400, 'Хариултаа бичнэ үү.')
+      if (text.length > 200) throw new HttpError(400, 'Хариулт 200 тэмдэгтээс урт байна.')
+    }
+    // Шалгалт, бичилтийн завсар асуулт хаагдвал санал орохгүй: гарсан ялагч өөрчлөгдөхгүй
+    const { changes } = await db.run(
+      `INSERT OR IGNORE INTO answers (voter_id, question_id, option_id, text)
+       SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM questions WHERE id = ? AND is_open = 1)`,
+      voter.id, question.id, optionId, text, question.id)
+    if (!changes) {
+      const answered = await db.get('SELECT 1 FROM answers WHERE voter_id = ? AND question_id = ?', voter.id, question.id)
+      throw answered ? new HttpError(409, 'Та энэ асуултад саналаа өгсөн байна.') : closed()
+    }
+    res.json(await voterState(voter))
+  })
+
+  router.get('/lottery', async (req, res) => {
+    const ticket = await ticketOf(db, req)
+    if (ticket) return res.json({ ticket: await ticketView(db, ticket) })
+    const members = await db.all(
+      'SELECT id, name, table_no AS "table" FROM members WHERE id NOT IN (SELECT member_id FROM tickets) ORDER BY id')
+    res.json({ ticket: null, members, tables: lotterySettings(await loadSettings(db)).tables })
+  })
+
+  router.post('/lottery', async (req, res) => {
+    let ticket = await ticketOf(db, req)
+    if (!ticket) {
+      const drawn = await drawTicket(db, Number(req.body?.memberId), req.body?.table)
+      setCookie(req, res, 'ticket', drawn.token)
+      ticket = drawn.ticket
+    }
+    res.json({ ticket: await ticketView(db, ticket) })
+  })
+
+  return router
+}

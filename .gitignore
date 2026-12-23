@@ -5,3 +5,7 @@ qr.png
 # Цомын зураг: зохиогчийн эрхтэй байж болох тул нээлттэй repo-д оруулахгүй
 public/trophy.jpg
 public/trophy-statuette.jpg
+dist
+.env*
+!.env.example
+.vercel

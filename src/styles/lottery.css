@@ -1,0 +1,62 @@
+/* ---------- Сугалаа (утас) ---------- */
+fieldset.picker { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.picker input[type=search] { scroll-margin-top: 16px; }
+.picker legend { margin-bottom: 10px; padding: 0; font-weight: 600; }
+.name-list { display: grid; gap: 6px; max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; padding: 2px; }
+.name-choice { padding: 12px 14px; font-size: 1.08rem; }
+.name-choice .ball { width: 26px; }
+/* Ширээний сонголтыг товч халхлахгүй */
+.lottery .submit-bar { position: static; }
+.lottery .name-list { max-height: 34dvh; }
+.tables { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; }
+.table-choice { position: relative; display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%; background: var(--night-surface); border: 1px solid var(--night-border); font-size: 1.3rem; font-weight: 650; cursor: pointer; }
+.table-choice input { position: absolute; opacity: 0; }
+.table-choice:has(:checked) { background: var(--gold); border-color: var(--gold); color: var(--ink); }
+.table-choice:has(:focus-visible) { outline: 3px solid var(--gold); outline-offset: 3px; }
+.lottery-fireworks { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
+
+/* Бөмбөлгийн цагираг дотор тоо эргэлдэж, азын дугаар дээр зогсоно */
+.spinner { flex: 1; display: grid; place-content: center; justify-items: center; gap: 28px; text-align: center; }
+.spinner .wreath { --d: min(82vw, 340px); }
+.spinner .ring { animation-duration: 4s; }
+.spinner p { font-size: 1.3rem; font-weight: 600; }
+.reel { position: absolute; inset: 0; margin: auto; width: 62%; height: 1em; overflow: hidden; font-size: calc(var(--d) * .3); font-weight: 750; line-height: 1; text-align: center; font-variant-numeric: tabular-nums;
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent); }
+.strip { transition: transform 3.4s cubic-bezier(.1, .75, .12, 1); }
+.strip span { display: block; height: 1em; }
+
+/* Сугалааны карт: шударвал ард талын карт гарч ирнэ */
+[data-view=card] #app { align-items: center; }
+.deck { position: relative; width: min(100%, 340px); aspect-ratio: 5 / 7; margin: 8px 0 18px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.card {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  padding: 28px 24px; border-radius: 22px; text-align: center; cursor: grab; box-shadow: 0 18px 40px #0007;
+  transition: transform .45s cubic-bezier(.2, .9, .3, 1);
+}
+.card.top { z-index: 2; }
+.card.under { z-index: 1; transform: translate(16px, 20px) rotate(5deg); }
+.ticket { background: var(--snow); color: var(--ink); border: 10px solid transparent; background: linear-gradient(var(--snow), var(--snow)) padding-box, var(--brand) border-box; }
+.ticket-label { color: var(--muted); font-weight: 600; }
+.ticket-number { font-size: clamp(6rem, 38vw, 9.5rem); font-weight: 750; line-height: 1; font-variant-numeric: tabular-nums; color: var(--berry); }
+.ticket-name { font-size: 1.45rem; font-weight: 700; overflow-wrap: anywhere; }
+.ticket-table { display: flex; align-items: center; gap: 10px; padding: 6px 8px 6px 20px; border-radius: 999px; background: var(--night); color: #fff; font-size: 1.15rem; font-weight: 600; }
+.ticket-table b { display: grid; place-items: center; min-width: 40px; height: 40px; padding: 0 8px; border-radius: 999px; background: var(--gold); color: var(--ink); font-size: 1.4rem; }
+.ticket::before, .ticket::after { content: ''; position: absolute; top: 18px; width: 34px; aspect-ratio: 100 / 112; background: url(/ball-1.svg) center / contain no-repeat; }
+.ticket::before { left: 18px; }
+.ticket::after { right: 18px; background-image: url(/ball-3.svg); }
+/* Imposter, мэндчилгээ хоёрын гадна тал адилхан */
+.secret { color: #fff; border: 4px solid var(--gold-rim); background: repeating-linear-gradient(135deg, #0000 0 18px, #ffffff0d 18px 36px), radial-gradient(circle at 30% 20%, #d8344d, #7d1023 75%); }
+.secret img { width: 96px; }
+.secret-word { font-size: clamp(2.6rem, 14vw, 3.6rem); font-weight: 800; letter-spacing: .04em; line-height: 1; color: var(--gold-bright); }
+.secret-word::after { content: ''; display: block; width: 72px; height: 3px; margin: 18px auto 0; background: var(--gold-bright); border-radius: 2px; }
+.secret-text { font-size: 1.15rem; line-height: 1.4; overflow-wrap: anywhere; }
+.greeting-text { font-size: 1.45rem; font-weight: 700; }
+.secret-table { margin-top: 12px; padding: 6px 18px; border: 2px solid var(--gold-bright); border-radius: 999px; color: var(--gold-bright); font-size: 1.15rem; font-weight: 700; }
+.name-table { margin-left: auto; color: var(--night-text-faint); font-size: .9rem; white-space: nowrap; }
+.deck-hint { text-align: center; }
+[data-view=card] .step { width: min(100%, 340px); }
+.deal .card.top { animation: deal .8s cubic-bezier(.2, 1.3, .4, 1) both; }
+.deal .card.under { animation: rise .8s .35s both; }
+@keyframes deal { from { opacity: 0; transform: scale(.4) rotate(-8deg); } }
+@media (prefers-reduced-motion: reduce) { .card, .strip { transition: none; } .deal .card { animation: none; } }
+.table-summary { display: grid; gap: 4px; }

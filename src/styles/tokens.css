@@ -1,0 +1,42 @@
+/* Цаст шөнө, гацуурын чимэглэл, гэрэлт зүүлт */
+:root {
+  /* Өнгө: үндсэн */
+  --night: #12304c;
+  --snow: #f2f7fb;
+  --ink: #10263a;
+  --gold: #f7b733;
+  --gold-bright: #ffd35c;
+  --gold-rim: #f0b93a;
+  --berry: #a91d32;
+  --brand: linear-gradient(100deg, #1f97ff, #00bdf7 36%, #ffc04d 64%, #ff8a1f); /* логоны өнгө */
+
+  /* Өнгө: үүргээр */
+  --muted: #4a6072;
+  --line: #c4d3de;
+  --field-border: #6f8799; /* цагаан дэвсгэр дээр 3.75:1 */
+  --field-locked: #e6edf2;
+  --track: #dbe6ee;
+  --danger: var(--berry);
+  --selected: var(--night);
+  --focus: var(--night);
+  --night-surface: #0a1d35b8;
+  --night-border: #ffffff2e;
+  --night-text-soft: #d5e5ef;
+  --night-text-faint: #b9cfde;
+  --night-danger: #ffe3e3; /* зургийн хамгийн цайвар хэсэг дээр ч 4.5:1-ээс их */
+
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  /* Фонт солих бол Ө, Ү үсэгтэй (cyrillic-ext) эсэхийг шалгана */
+  --font-display: 'Montserrat Variable', system-ui, sans-serif;
+  --font-body: 'Onest Variable', system-ui, sans-serif;
+
+  font-family: var(--font-body);
+  line-height: 1.45;
+  -webkit-tap-highlight-color: transparent;
+}
+/* Шөнийн дэвсгэр дээрх фокус алтан, цагаан самбар дээрх нь бараан */
+.page { --focus: var(--gold); }
+.panel, .login { --focus: var(--night); }

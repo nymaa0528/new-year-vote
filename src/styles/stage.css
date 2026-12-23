@@ -1,0 +1,47 @@
+/* ---------- Том дэлгэц ---------- */
+.screen main { min-height: 100dvh; display: grid; grid-template-columns: minmax(260px, 29vw) minmax(0, 1fr); }
+.scan { background: var(--snow); color: var(--ink); padding: 3vw 2.4vw; display: flex; flex-direction: column; justify-content: center; gap: 1.6vw; }
+.scan .qr { width: 100%; mix-blend-mode: multiply; }
+.scan .logo { width: 62%; height: auto; margin: 0 auto 1.4vw; }
+.scan p { font-size: max(1.5vw, 1.1rem); font-weight: 650; }
+.stage { padding: max(5vw, 76px) 4.5vw 1.8vw; display: flex; flex-direction: column; gap: 2vw; }
+.stage h1 { font-size: clamp(2rem, 4vw, 5rem); font-weight: 700; }
+.stage-body { flex: 1; align-content: center; display: grid; }
+
+/* Санал авч байх үе: бөмбөлгүүд тойрон эргэж, ард нь салют буудна */
+.stage { position: relative; }
+.stage > :not(canvas) { position: relative; }
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.live { --d: min(27vw, 46vh); display: grid; justify-items: center; gap: 3vh; text-align: center; }
+.live p { font-size: max(2.6vw, 1.4rem); font-weight: 650; }
+.wreath { position: relative; width: var(--d); height: var(--d); }
+.ring { position: absolute; inset: 0; animation: turn 18s linear infinite; }
+.ring i {
+  position: absolute; left: 43%; top: 42%; width: 14%;
+  transform: rotate(calc(var(--i) * 30deg)) translateY(calc(var(--d) * -.42));
+}
+.wreath-center { position: absolute; inset: 20%; display: grid; place-content: center; justify-items: center; font-size: calc(var(--d) * .075); }
+.wreath-center img { width: calc(var(--d) * .44); }
+.wreath-center b { font-size: calc(var(--d) * .3); line-height: 1; font-variant-numeric: tabular-nums; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ring { animation: none; } }
+@media (max-width: 800px) { .screen main { grid-template-columns: 1fr; } .scan .qr { max-width: 260px; } .scan .logo { width: 160px; margin-inline: 0; } }
+
+/* Санал хураалтын дээгүүр гарах зургийн давхарга */
+.slides { position: fixed; inset: 0; opacity: 0; visibility: hidden; transition: opacity .9s, visibility .9s; }
+[data-mode=images] .slides { opacity: 1; visibility: visible; }
+.slides figure { position: absolute; inset: 0; margin: 0; overflow: hidden; opacity: 0; transition: opacity 1.2s; }
+.slides figure.on { opacity: 1; }
+.slides img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.slides .blur { object-fit: cover; filter: blur(40px) brightness(.55); transform: scale(1.15); }
+.slides .greeting { display: grid; place-content: center; justify-items: center; gap: 6vh; padding: 6vw; text-align: center; }
+.slides .greeting img { position: static; width: min(24vw, 46vh); height: auto; }
+.slides .greeting h1 { font-size: clamp(2.4rem, 7vw, 9rem); font-weight: 750; }
+.fullscreen {
+  position: fixed; right: max(20px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom)); padding: 11px 20px; border: 0; border-radius: 999px;
+  background: var(--brand); color: var(--ink); font-weight: 600;
+}
+:root:fullscreen .fullscreen { display: none; }
+:root:fullscreen [data-mode=images] { cursor: none; }
+[data-mode=vote] .fullscreen { right: auto; left: 20px; }
+@media (prefers-reduced-motion: reduce) { .slides, .slides figure { transition: none; } }

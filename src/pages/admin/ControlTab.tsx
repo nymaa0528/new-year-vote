@@ -1,0 +1,223 @@
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import type { AdminState, ScreenMode } from '../../lib/types'
+import { StageButton, TextButton, useAdmin } from './actions'
+
+const MODES: [ScreenMode, string][] = [
+  ['images', 'Зураг'], ['vote', 'Санал хураалт'], ['final', 'Эцсийн дүн'], ['draw', 'Азтан'], ['dub', 'Дуб'],
+]
+
+export function ControlTab() {
+  const { state, act } = useAdmin()
+  const { mode } = state.screen
+  return (
+    <section className="panel control">
+      <div className="control-main">
+        <StageAlert state={state} />
+        <div className="modes">
+          {MODES.map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={id === mode} onClick={() => act('PATCH', '/admin/screen', { mode: id })}>{label}</button>
+          ))}
+        </div>
+        {mode === 'draw' ? <DrawControl /> : mode === 'dub' ? <DubControl /> : <QuestionControl />}
+        <SoundControl />
+      </div>
+      <div>
+        <div className="preview"><iframe src="/screen" title="Тайзны дэлгэц дээр одоо харагдаж буй зүйл" tabIndex={-1} /></div>
+        <a href="/screen" target="_blank">Тайзны дэлгэцийг нээх</a>
+      </div>
+    </section>
+  )
+}
+
+function ModeNote({ warning, children }: { warning?: boolean; children: ReactNode }) {
+  return <p className={warning ? 'error' : 'muted'}>{children}</p>
+}
+
+function Steps({ previous, next, labels, onMove }: {
+  previous?: { id: number }
+  next?: { id: number }
+  labels: [string, string]
+  onMove: (id: number) => Promise<boolean>
+}) {
+  return (
+    <div className="steps">
+      <StageButton className="step" disabled={!previous} onClick={() => onMove(previous!.id)}>{labels[0]}</StageButton>
+      <StageButton className="step" disabled={!next} onClick={() => onMove(next!.id)}>{labels[1]}</StageButton>
+    </div>
+  )
+}
+
+function questionNote({ questions, images, screen, final }: AdminState, q?: AdminState['questions'][number]) {
+  if (screen.mode === 'images') {
+    return { text: images.length ? `Дэлгэц дээр ${images.length} зураг гарч байна.` : 'Зураг оруулаагүй тул шинэ жилийн мэндчилгээ гарч байна.' }
+  }
+  if (!questions.length || !q) return { text: 'Асуулт алга. “Асуулт” хэсэгт нэмнэ үү.' }
+  if (screen.mode === 'final') {
+    if (!q.total) return { text: 'Энэ асуултад санал ирээгүй тул ялагч алга.', warning: true }
+    if (final.revealed) return { text: 'Ялагч дэлгэц дээр гарсан.' }
+    return { text: final.playing ? 'Шагналын нэр гарсан, ая тоглож байна.' : 'Шагналын нэр гарсан.' }
+  }
+  if (!q.isOpen) return { text: 'Энэ асуулт хаалттай тул зочид санал өгч чадахгүй.', warning: true }
+  return { text: 'Зочид санал өгч байна.' }
+}
+
+function QuestionControl() {
+  const { state, act } = useAdmin()
+  const { questions, screen, final } = state
+  const isFinal = screen.mode === 'final'
+  const q = questions.find((item) => item.id === (isFinal ? final.questionId : screen.questionId))
+  const note = questionNote(state, q)
+  if (!q) return <ModeNote warning={note.warning}>{note.text}</ModeNote>
+
+  const index = questions.indexOf(q)
+  const prefix = isFinal ? 'Шагнал' : screen.mode === 'images' ? 'Дараа нь гарах асуулт' : 'Асуулт'
+  const noun = isFinal ? 'шагнал' : 'асуулт'
+  return (
+    <>
+      <ModeNote warning={note.warning}>{note.text}</ModeNote>
+      <div className="current">
+        <p className="muted">{prefix} {index + 1}/{questions.length}, {q.total} санал</p>
+        <h2>{isFinal ? q.title || q.text : q.text}</h2>
+        {isFinal ? (
+          <>
+            <StageButton className="step" disabled={final.revealed} onClick={() => act('PATCH', '/admin/screen', { playing: !final.playing })}>
+              {final.playing ? 'Ая зогсоох' : 'Ая явуулах'}
+            </StageButton>
+            <StageButton className="primary" disabled={final.revealed || !q.total} onClick={() => act('PATCH', '/admin/screen', { revealed: true })}>
+              {final.revealed ? 'Ялагч гарсан' : 'Ялагчийг гаргах'}
+            </StageButton>
+          </>
+        ) : (
+          <StageButton className="primary" onClick={() => act('PATCH', `/admin/questions/${q.id}`, { isOpen: !q.isOpen })}>
+            {q.isOpen ? 'Санал хураалтыг хаах' : 'Санал хураалтыг нээх'}
+          </StageButton>
+        )}
+        <Steps previous={questions[index - 1]} next={questions[index + 1]} labels={[`Өмнөх ${noun}`, `Дараагийн ${noun}`]}
+          onMove={(questionId) => act('PATCH', '/admin/screen', { questionId })} />
+      </div>
+    </>
+  )
+}
+
+/** Азтан тодруулах: хүрд эргэж дуусах хүртэл дахин эргүүлэхгүй */
+function DrawControl() {
+  const { state, act, refresh } = useAdmin()
+  const { pool, current, spinMs, removeWinners, winners } = state.draw
+  const isSpinning = Boolean(current && current.ageMs < spinMs)
+  const spinId = isSpinning ? current!.id : null
+  const remainingMs = useRef(0)
+  useEffect(() => {
+    remainingMs.current = current ? spinMs - current.ageMs : 0
+  })
+  useEffect(() => {
+    if (spinId === null) return
+    const timer = setTimeout(refresh, remainingMs.current + 100)
+    return () => clearTimeout(timer)
+  }, [spinId, refresh])
+
+  return (
+    <>
+      <ModeNote warning={!pool.length}>
+        {pool.length ? `Хүрдэн дээр ${pool.length} дугаар байна. ${winners.length} азтан тодорсон.`
+          : winners.length ? 'Бүх хүн тодорсон. “Тодорсон хүнийг хүрдээс хасах”-ыг унтраавал дахин эргүүлж болно.'
+          : 'Сугалааны дугаар авсан хүн алга.'}
+      </ModeNote>
+      <div className="current">
+        <p className="muted">{isSpinning ? 'Хүрд эргэж байна' : current ? 'Сүүлд тодорсон азтан' : 'Азтан хараахан тодроогүй'}</p>
+        <h2>{current && !isSpinning && `${current.number}, ${current.name}, ${current.table}-р ширээ`}</h2>
+        <StageButton className="primary" disabled={isSpinning || !pool.length} onClick={() => act('POST', '/admin/draws')}>
+          {isSpinning ? 'Хүрд эргэж байна…' : 'Хүрд эргүүлэх'}
+        </StageButton>
+      </div>
+      <Check checked={removeWinners} onChange={(value) => act('PATCH', '/admin/draws', { removeWinners: value })}>Тодорсон хүнийг хүрдээс хасах</Check>
+    </>
+  )
+}
+
+function DubControl() {
+  const { state, act } = useAdmin()
+  const { videos, videoId, playing, muted } = state.dub
+  const index = videos.findIndex((v) => v.id === videoId)
+  const video = videos[index]
+  const patch = (body: object) => act('PATCH', '/admin/dub', body)
+  return (
+    <>
+      <ModeNote warning={!video}>
+        {!video ? 'Бичлэг алга. “Медиа” хэсэгт нэмнэ үү.'
+          : !playing ? 'Бичлэг зогссон.' : muted ? 'Бичлэг эх дуугүй тоглож байна.' : 'Бичлэг эх дуутайгаа тоглож байна.'}
+      </ModeNote>
+      {video && (
+        <div className="current">
+          <p className="muted">Бичлэг {index + 1}/{videos.length}</p>
+          <h2>{video.name}</h2>
+          <StageButton className="step" onClick={() => patch({ restart: true })}>Эхнээс нь тоглуулах</StageButton>
+          <StageButton className="primary" onClick={() => patch({ playing: !playing })}>{playing ? 'Түр зогсоох' : 'Тоглуулах'}</StageButton>
+          {videos.length > 1 && (
+            <Steps previous={videos[index - 1]} next={videos[index + 1]} labels={['Өмнөх бичлэг', 'Дараагийн бичлэг']} onMove={(id) => patch({ videoId: id })} />
+          )}
+        </div>
+      )}
+      <Check checked={muted} onChange={(value) => patch({ muted: value })}>Бичлэгийн эх дууг хаах</Check>
+    </>
+  )
+}
+
+/** Хариу иртэл шинэ утгаа харуулна, амжилтгүй бол буцна */
+function Check({ checked, onChange, children }: { checked: boolean; onChange: (value: boolean) => Promise<boolean>; children: ReactNode }) {
+  const [pending, setPending] = useState<boolean | null>(null)
+  return (
+    <label className="check">
+      <input type="checkbox" checked={pending ?? checked} onChange={async (e) => {
+        setPending(e.target.checked)
+        await onChange(e.target.checked)
+        setPending(null)
+      }} /> {children}
+    </label>
+  )
+}
+
+const SOUND_STATUS = {
+  ready: 'Тайзны дуу бэлэн.',
+  locked: 'Дуу гарахгүй байна. Тайзны дэлгэц дээр хаа нэгтээ нэг дарна уу.',
+  closed: 'Тайзны дэлгэц нээгдээгүй байна.',
+}
+
+function SoundControl() {
+  const { state: { sound }, act } = useAdmin()
+  const [sliding, setSliding] = useState<number | null>(null) // чирж байх үед шинэчлэлт гулсуурыг буцаахгүй
+  const slider = useRef<HTMLInputElement>(null)
+  const volume = sliding ?? sound.volume
+  // React-ийн onChange нь input үйл явдал тул тавьсан мөчийг жинхэнэ change-ээр барина
+  useEffect(() => {
+    const input = slider.current!
+    const save = async () => {
+      await act('PATCH', '/admin/sound', { volume: Number(input.value) })
+      setSliding(null)
+    }
+    input.addEventListener('change', save)
+    return () => input.removeEventListener('change', save)
+  }, [act])
+  return (
+    <div className="volume">
+      <label>Дуу <input ref={slider} type="range" min="0" max="100" step="5" value={volume} onChange={(e) => setSliding(Number(e.target.value))} />
+        <output>{volume ? `${volume}%` : 'Хаасан'}</output></label>
+      <div className="row">
+        <TextButton disabled={sound.stage !== 'ready' || !sound.volume} onClick={() => act('POST', '/admin/sound/test')}>Дуу шалгах</TextButton>
+        <span className={sound.stage === 'ready' ? 'muted' : 'error'}>{SOUND_STATUS[sound.stage]}</span>
+      </div>
+    </div>
+  )
+}
+
+/** Дуу хэрэгтэй үед (эцсийн дүн, азтан, эх дуутай бичлэг) дуу гарахгүй бол дээд талд тод анхааруулна */
+function StageAlert({ state: { screen, dub, sound } }: { state: AdminState }) {
+  const isAudible = ['final', 'draw'].includes(screen.mode) || (screen.mode === 'dub' && !dub.muted)
+  if (!isAudible || !sound.volume || sound.stage === 'ready') return null
+  return (
+    <p className="alert" role="alert">
+      {sound.stage === 'closed'
+        ? 'Тайзны дэлгэц нээгдээгүй тул дуу гарахгүй. “Тайзны дэлгэцийг нээх” дарж тусдаа цонхонд нээнэ үү.'
+        : 'Тайзны дэлгэцээс дуу гарахгүй байна. Тайзны дэлгэц дээр хаа нэгтээ нэг дарна уу.'}
+    </p>
+  )
+}

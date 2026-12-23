@@ -1,0 +1,64 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--night); color: var(--snow); }
+/* Дэвсгэрийн z-index: -1 давхарга хуудсандаа үлдэнэ */
+.page { min-height: 100dvh; isolation: isolate; }
+h1, h2, h3, p, ul, ol { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3 { line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
+h1, h2, h3, .final, .wheel text, .wreath-center b, .reel, .ticket-number, .draw-number, .secret-word { font-family: var(--font-display); }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+input:not([type=radio]), textarea {
+  width: 100%; padding: 12px 14px; background: #fff; color: var(--ink);
+  border: 1.5px solid var(--field-border); border-radius: var(--radius-sm);
+}
+.primary {
+  padding: 13px 22px; border: 0; border-radius: 999px;
+  background: var(--gold); color: var(--ink); font-weight: 650;
+}
+.plain {
+  min-height: 40px; padding: 7px 16px; border: 1.5px solid var(--field-border); border-radius: 999px;
+  background: #fff; font-weight: 500;
+}
+.primary, .plain, .step { transition: transform .12s ease-out, filter .12s ease-out; }
+:is(.primary, .plain, .step):active:not(:disabled) { transform: scale(.97); }
+@media (hover: hover) {
+  :is(.primary, .step):hover:not(:disabled) { filter: brightness(1.06); }
+  .plain:hover:not(:disabled) { background: var(--track); }
+}
+@media (prefers-reduced-motion: reduce) { .primary, .plain, .step { transition: none; } }
+.danger { color: var(--danger); }
+.error { color: var(--danger); font-weight: 500; }
+.error:empty { display: none; }
+
+/* Гацуурын бөмбөлөг: санал бүрийн тэмдэг */
+.ball, .balls i, .ring i {
+  display: inline-block; flex: none; aspect-ratio: 100 / 112;
+  background: url(/ball-1.svg) center / contain no-repeat;
+}
+.balls i:nth-child(4n+2), .ring i:nth-child(4n+2) { background-image: url(/ball-2.svg); }
+.balls i:nth-child(4n+3), .ring i:nth-child(4n+3) { background-image: url(/ball-3.svg); }
+.balls i:nth-child(4n), .ring i:nth-child(4n) { background-image: url(/ball-4.svg); }
+
+.logo { display: block; width: auto; height: 84px; align-self: flex-start; }
+.login .logo { height: 110px; justify-self: center; }
+
+/* Нэр бичих хуудсанд лого товчны дээр томоор гарна */
+.vote .logo { align-self: center; }
+[data-view=join] .logo { display: none; }
+.logo-big { width: min(36%, 150px); margin: auto auto 0; }
+.vote .logo-big ~ .submit-bar { margin-top: 0; }
+
+/* Үр дүн */
+.result { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; container-type: inline-size; }
+.result-text { display: flex; align-items: center; gap: 10px; overflow-wrap: anywhere; }
+.result-text img { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; outline: 1px solid #0000001a; outline-offset: -1px; }
+.result-votes { font-weight: 700; font-variant-numeric: tabular-nums; }
+.result.lead .result-text { font-weight: 700; }
+.balls { grid-column: 1 / -1; display: flex; min-height: var(--ball-size, 18px); align-items: center; }
+.balls:empty { display: none; }
+.balls i { width: min(var(--ball-size, 18px), 100cqw / var(--max)); }
