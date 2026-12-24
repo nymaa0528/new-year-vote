@@ -2,10 +2,10 @@ import { type FormEvent, type ReactNode, useState } from 'react'
 import { messageOf } from '../../lib/api'
 import { useAdmin } from './actions'
 
-type Props = { className: string; onSave: () => Promise<unknown>; onSaved: () => void; children: ReactNode }
+type Props = { className: string; onSave: () => Promise<unknown>; onSaved: () => void; isDirty?: boolean; children: ReactNode }
 
 /** Хадгалсны дараа шинэ төлөв ирсэн хойно л ноорогийг арилгана */
-export function SaveForm({ className, onSave, onSaved, children }: Props) {
+export function SaveForm({ className, onSave, onSaved, isDirty, children }: Props) {
   const { refresh } = useAdmin()
   const [error, setError] = useState('')
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved'>('idle')
@@ -29,7 +29,7 @@ export function SaveForm({ className, onSave, onSaved, children }: Props) {
       <p className="error" role="alert">{error}</p>
       <div className="row">
         <button className="primary" disabled={status === 'saving'}>Хадгалах</button>
-        <span className="muted" role="status">{status === 'saved' && 'Хадгаллаа.'}</span>
+        <span className="muted" role="status">{isDirty ? 'Хадгалаагүй өөрчлөлт байна.' : status === 'saved' && 'Хадгаллаа.'}</span>
       </div>
     </form>
   )

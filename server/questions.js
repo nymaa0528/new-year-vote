@@ -10,7 +10,7 @@ export function parseQuestion(body) {
   const title = clean(body.title)
   if (title.length > 80) throw new HttpError(400, 'Шагналын нэр 80 тэмдэгтээс урт байна.')
   const options = (Array.isArray(body.options) ? body.options : [])
-    .map((o) => ({ text: clean(o?.text), image: isImage(o?.image) ? o.image : null, team: clean(o?.team).slice(0, 40) || null }))
+    .map((o) => ({ id: Number(o?.id) || null, text: clean(o?.text), image: isImage(o?.image) ? o.image : null, team: clean(o?.team).slice(0, 40) || null }))
     .filter((o) => o.text)
   if (options.length === 1) throw new HttpError(400, 'Дор хаяж 2 хариулт бичнэ үү.')
   if (options.some((o) => o.text.length > 100)) throw new HttpError(400, 'Хариулт 100 тэмдэгтээс урт байна.')
@@ -42,7 +42,7 @@ export function questionsWithResults([questions, options, counts, freeAnswers]) 
   return questions.map((q) => {
     const own = options.filter((o) => o.question_id === q.id)
     const results = own.length
-      ? own.map((o) => ({ text: o.text, image: o.image, team: o.team, votes: votes.get(o.id) ?? 0 }))
+      ? own.map((o) => ({ id: o.id, text: o.text, image: o.image, team: o.team, votes: votes.get(o.id) ?? 0 }))
       : groupFreeAnswers(freeAnswers.filter((a) => a.question_id === q.id))
     return {
       id: q.id,

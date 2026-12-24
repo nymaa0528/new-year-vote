@@ -249,14 +249,19 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
       const current = await findQuestion(tx, req.params.id)
       const existing = await optionsOf(tx, current.id)
       const changes = [['UPDATE questions SET title = ?, text = ? WHERE id = ?', title, text, current.id]]
-      if (await tx.get('SELECT 1 FROM answers WHERE question_id = ? LIMIT 1', current.id)) {
-        // Санал орсны дараа зөвхөн шагналын нэр, зургийг солино
-        const isSame = text === current.text && options.length === existing.length && options.every((o, i) => o.text === existing[i].text)
-        if (!isSame) throw new HttpError(409, 'Санал орсон асуулт, хариултын бичгийг засах боломжгүй.')
-        changes.push(...options.map((o, i) => ['UPDATE options SET image = ?, team = ? WHERE id = ?', o.image, o.team, existing[i].id]))
-      } else {
-        changes.push(['DELETE FROM options WHERE question_id = ?', current.id], ...insertOptions(current.id, options))
-      }
+      // Санал хариултынхаа id-тай холбоотой тул бичгийг нь засахад алдагдахгүй. Санал авсан хариултыг л хасахгүй.
+      const known = new Set(existing.map((o) => o.id))
+      const kept = new Set(options.map((o) => o.id).filter((id) => known.has(id)))
+      const answers = await tx.all('SELECT option_id, COUNT(*) AS n FROM answers WHERE question_id = ? GROUP BY option_id', current.id)
+      const isTypeChanged = Boolean(options.length) !== Boolean(existing.length)
+      if (answers.length && isTypeChanged) throw new HttpError(409, 'Санал орсон асуултын төрлийг солих боломжгүй.')
+      const lost = existing.find((o) => !kept.has(o.id) && answers.some((a) => a.option_id === o.id))
+      if (lost) throw new HttpError(409, `“${lost.text}” санал авсан тул хасах боломжгүй.`)
+      changes.push(
+        ...existing.filter((o) => !kept.has(o.id)).map((o) => ['DELETE FROM options WHERE id = ?', o.id]),
+        ...options.filter((o) => kept.has(o.id)).map((o) => ['UPDATE options SET text = ?, image = ?, team = ? WHERE id = ?', o.text, o.image, o.team, o.id]),
+        ...insertOptions(current.id, options.filter((o) => !kept.has(o.id))),
+      )
       await tx.writeAll(...changes)
       return existing
     })

@@ -1,4 +1,4 @@
-export type Result = { text: string; image: string | null; team?: string | null; votes: number }
+export type Result = { id?: number; text: string; image: string | null; team?: string | null; votes: number }
 
 export type Question = {
   id: number

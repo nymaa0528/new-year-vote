@@ -79,11 +79,21 @@ test('нэг хүн асуулт бүрт нэг л удаа санал өгнө
   await other('POST', '/vote', { questionId: employee.id, text: ' туяа ' })
 
   const { questions, voters } = (await admin('GET', '/admin/state')).body
-  assert.deepEqual(questions[0].results, [{ text: 'Сараа', image: null, team: null, votes: 1 }, { text: 'Болд', image: null, team: null, votes: 0 }])
+  const [saraa, bold] = dress.options.map((o) => o.id)
+  assert.deepEqual(questions[0].results, [{ id: saraa, text: 'Сараа', image: null, team: null, votes: 1 }, { id: bold, text: 'Болд', image: null, team: null, votes: 0 }])
   assert.deepEqual(questions[1].results, [{ text: 'Туяа', image: null, votes: 2 }])
 
-  // Санал орсон асуулт засагдахгүй; хүнийг хасвал санал нь устаж, дахин бүртгүүлж болно
-  assert.equal((await admin('PUT', `/admin/questions/${dress.id}`, { text: 'Өөр?' })).status, 409)
+  // Санал орсны дараа бичгийг засахад санал хэвээр үлдэнэ. Санал авсан хариултыг хасах, төрлийг солихыг зөвшөөрөхгүй.
+  const edit = async (id, options, text = 'Оны хувцас?') => (await admin('PUT', `/admin/questions/${id}`, { text, options })).status
+  assert.equal(await edit(dress.id, []), 409)
+  assert.equal(await edit(dress.id, [{ id: bold, text: 'Болд' }, { text: 'Туяа' }]), 409)
+  assert.equal(await edit(employee.id, opts('А', 'Б')), 409)
+  assert.equal(await edit(dress.id, [{ id: saraa, text: 'Д.Сараа' }, { text: 'Туяа' }]), 200)
+  const edited = (await admin('GET', '/admin/state')).body.questions[0]
+  assert.equal(edited.text, 'Оны хувцас?')
+  assert.deepEqual(edited.results.map((o) => [o.text, o.votes]), [['Д.Сараа', 1], ['Туяа', 0]])
+
+  // Хүнийг хасвал санал нь устаж, дахин бүртгүүлж болно
   await admin('DELETE', `/admin/voters/${voters[0].id}`)
   assert.equal((await admin('GET', '/admin/state')).body.questions[0].total, 0)
   assert.equal((await device()('POST', '/join', { name: 'Бат Эрдэнэ' })).status, 200)
@@ -226,7 +236,8 @@ test('эцсийн дүнг шагнал бүрээр, ялагчийг нь н�
   let s = await state()
   assert.deepEqual(s.final, { questionId: first, started: false, revealed: false, playing: false })
   assert.equal(s.questions[0].isOpen, false)
-  assert.deepEqual(s.questions[0].results, [{ text: 'Бат', image, team: null, votes: 1 }, { text: 'Дорж', image: null, team: null, votes: 0 }])
+  const [bat, dorj] = pending[0].options.map((o) => o.id)
+  assert.deepEqual(s.questions[0].results, [{ id: bat, text: 'Бат', image, team: null, votes: 1 }, { id: dorj, text: 'Дорж', image: null, team: null, votes: 0 }])
 
   // Эхлээд шагналын нэр гарна, “Эхлэх” дарахад нэр дэвшигчид танилцуулагдана
   await admin('PATCH', '/admin/screen', { started: true })
@@ -252,9 +263,8 @@ test('эцсийн дүнг шагнал бүрээр, ялагчийг нь н�
 
   // Санал орсон ч шагналын нэр, зургийг сольж болно. Хуучин зураг нь устана.
   const newImage = (await admin('POST', '/admin/option-images', png)).body.image
-  const edited = { ...body, title: 'Оны эрэгтэй', options: [{ text: 'Бат', image: newImage }, { text: 'Дорж' }] }
+  const edited = { ...body, title: 'Оны эрэгтэй', options: [{ id: bat, text: 'Бат', image: newImage }, { id: dorj, text: 'Дорж' }] }
   assert.equal((await admin('PUT', `/admin/questions/${first}`, edited)).status, 200)
-  assert.equal((await admin('PUT', `/admin/questions/${first}`, { ...edited, text: 'Өөр?' })).status, 409)
   s = await state()
   assert.deepEqual([s.questions[0].title, s.questions[0].total], ['Оны эрэгтэй', 1])
   assert.deepEqual(readdirSync(imagesDir), [newImage])
