@@ -1,6 +1,6 @@
 import { type ReactNode, useRef, useState } from 'react'
 import { messageOf, uploadMedia } from '../../lib/api'
-import { DeleteButton, useAdmin } from './actions'
+import { DeleteButton, TextButton, useAdmin } from './actions'
 
 export const IMAGE_TYPES = 'image/jpeg,image/png,image/webp,image/gif'
 
@@ -21,18 +21,33 @@ function canPlayVideo(file: File) {
 }
 
 export function MediaTab() {
-  const { state: { images, dub, music, agentMusic, uploads } } = useAdmin()
+  const { state: { images, dub, music, agentMusic, uploads }, act } = useAdmin()
+  const agentImages = images.filter((i) => i.isFromAgent).reverse()
   return (
     <div className="stack">
       <section className="panel stack">
         <h2>Тайзны зураг</h2>
-        <p className="muted">“Зураг” горимд 10 секунд тутамд солигдож гарна. Нууц агентын илгээсэн зураг нэртэйгээ харагдах бөгөөд “Удирдах” хэсэгт сонгоход л гарна.</p>
+        <p className="muted">“Зураг” горимд 10 секунд тутамд солигдож гарна.</p>
         <ul className="thumbs">
-          {images.map((image) => (
-            <li key={image.id}><img src={image.url} alt="" />{image.agent && <span>{image.agent}</span>}<DeleteButton path={`/admin/images/${image.id}`} confirmText="Энэ зургийг устгах уу?" /></li>
+          {images.filter((i) => !i.isFromAgent).map((image) => (
+            <li key={image.id}><img src={image.url} alt="" /><DeleteButton path={`/admin/images/${image.id}`} confirmText="Энэ зургийг устгах уу?" /></li>
           ))}
         </ul>
         <Uploader label="Зураг нэмэх" noun="зургийг" accept={IMAGE_TYPES} multiple upload={(file) => uploadMedia(uploads, 'image', '/admin/images', file)} />
+      </section>
+      <section className="panel stack from-agents">
+        <h2>Нууц агентын зураг: {agentImages.length}</h2>
+        <p>{agentImages.length ? 'Агентууд утаснаасаа илгээсэн. “Удирдах” хэсэгт сонгоход тайзан дээр гарна.' : 'Агент картынхаа ард талаас зураг илгээхэд энд орж ирнэ.'}</p>
+        <ul className="thumbs">
+          {agentImages.map((image) => (
+            <li key={image.id}>
+              <img src={image.url} alt="" />
+              <span>{image.agent}</span>
+              <TextButton onClick={() => act('PATCH', `/admin/images/${image.id}`, { inSlides: !image.inSlides })}>{image.inSlides ? 'Ээлжээс хасах' : 'Ээлжинд нэмэх'}</TextButton>
+              <DeleteButton path={`/admin/images/${image.id}`} confirmText={`${image.agent ?? 'Агент'}-ын энэ зургийг устгах уу?`}>Устгах</DeleteButton>
+            </li>
+          ))}
+        </ul>
       </section>
       <section className="panel stack">
         <h2>Movie Dubbing бичлэг</h2>

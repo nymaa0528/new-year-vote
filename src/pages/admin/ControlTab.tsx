@@ -70,25 +70,28 @@ function ImagesControl() {
               {pinned.inSlides ? 'Энэ зургийг ээлжлэн гарахаас хасах' : 'Энэ зургийг ээлжлэн гарах зурагт нэмэх'}
             </StageButton>
           )}
-          <ImagePicks title="Ээлжлэн гарах зураг" images={images.filter((i) => i.inSlides)} />
-          <ImagePicks title="Нууц агентын зураг" images={images.filter((i) => !i.inSlides).reverse()} />
+          <ImagePicks title="Тайзны зураг" note="Ээлжлэн гарна." images={images.filter((i) => !i.isFromAgent)} />
+          <ImagePicks isAgents title="Нууц агентын зураг" note="Зөвхөн сонгоход гарна. “Ээлжинд” гэсэн нь тайзны зурагтай хамт ээлжлэн гарна."
+            images={images.filter((i) => i.isFromAgent).reverse()} />
         </>
       )}
     </>
   )
 }
 
-function ImagePicks({ title, images }: { title: string; images: StageImage[] }) {
+function ImagePicks({ title, note, images, isAgents }: { title: string; note: string; images: StageImage[]; isAgents?: boolean }) {
   const { state: { screen }, act } = useAdmin()
   if (!images.length) return null
   return (
-    <section className="image-group">
+    <section className={isAgents ? 'image-group from-agents' : 'image-group'}>
       <h3>{title}: {images.length}</h3>
+      <p>{note}</p>
       <div className="image-picks">
-        {images.map(({ id, url, agent }, i) => (
+        {images.map(({ id, url, agent, inSlides }, i) => (
           <button key={id} type="button" aria-pressed={id === screen.imageId} aria-label={`${title}, ${i + 1}-р зургийг үзүүлэх`}
             onClick={() => act('PATCH', '/admin/screen', { imageId: id === screen.imageId ? null : id })}>
             <img src={url} alt="" loading="lazy" />
+            {isAgents && inSlides && <em>Ээлжинд</em>}
             {agent && <span>{agent}</span>}
           </button>
         ))}
