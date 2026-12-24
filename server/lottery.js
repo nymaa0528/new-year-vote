@@ -69,7 +69,7 @@ export async function saveLottery(tx, { members, tables, agentText, greeting }) 
   const wrong = list.find((m) => m.table !== null && !(Number.isInteger(m.table) && m.table >= 1 && m.table <= tables))
   if (wrong) throw new HttpError(400, `${wrong.name}-ийн ширээ 1-${tables} хооронд байх ёстой.`)
   const texts = [clean(agentText), clean(greeting)]
-  if (texts.some((text) => !text || text.length > 300)) throw new HttpError(400, 'Тайлбар, мэндчилгээг 300 хүртэл тэмдэгтээр бичнэ үү.')
+  if (texts.some((text) => !text || text.length > 600)) throw new HttpError(400, 'Тайлбар, мэндчилгээг 600 хүртэл тэмдэгтээр бичнэ үү.')
 
   const existing = await tx.all(
     'SELECT m.id, m.name, m.name_key, t.number, t.table_no AS seat, a.member_id AS agent FROM members m LEFT JOIN tickets t ON t.member_id = m.id LEFT JOIN agents a ON a.member_id = m.id')

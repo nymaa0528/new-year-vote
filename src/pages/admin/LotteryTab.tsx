@@ -137,8 +137,8 @@ function CardTexts() {
       ...values, tables: lottery.tables, members: lottery.members.map((m) => ({ name: m.name, table: m.assignedTable })),
     })}>
       <h2>Картын ард гарах үг</h2>
-      <label>Нууц агентад <textarea rows={2} maxLength={300} value={values.agentText} onChange={(e) => setDraft({ ...values, agentText: e.target.value })} /></label>
-      <label>Бусад хүмүүст <textarea rows={2} maxLength={300} value={values.greeting} onChange={(e) => setDraft({ ...values, greeting: e.target.value })} /></label>
+      <label>Нууц агентад <textarea rows={5} maxLength={600} value={values.agentText} onChange={(e) => setDraft({ ...values, agentText: e.target.value })} /></label>
+      <label>Бусад хүмүүст <textarea rows={5} maxLength={600} value={values.greeting} onChange={(e) => setDraft({ ...values, greeting: e.target.value })} /></label>
     </SaveForm>
   )
 }

@@ -45,11 +45,13 @@ fieldset.picker { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0;
 .ticket::after { right: 18px; background-image: url(/ball-3.svg); }
 /* Нууц агент, мэндчилгээ хоёрын гадна тал адилхан */
 .secret { color: #fff; border: 4px solid var(--gold-rim); background: repeating-linear-gradient(135deg, #0000 0 18px, #ffffff0d 18px 36px), radial-gradient(circle at 30% 20%, #d8344d, #7d1023 75%); }
-.secret img { width: min(96px, 22cqh); }
-.secret-word { font-size: min(clamp(2.6rem, 14vw, 3.6rem), 15cqh); font-weight: 800; letter-spacing: .04em; line-height: 1; color: var(--gold-bright); }
-.secret-word::after { content: ''; display: block; width: 72px; height: 3px; margin: min(18px, 4cqh) auto 0; background: var(--gold-bright); border-radius: 2px; }
-.secret-text { font-size: min(1.15rem, 6.6cqh); line-height: 1.4; overflow-wrap: anywhere; }
-.greeting-text { font-size: min(1.45rem, 6.4cqh); font-weight: 700; }
+.secret img { width: min(72px, 17cqh); }
+.secret-word { font-size: min(2.3rem, 11cqw); font-weight: 800; letter-spacing: .02em; white-space: nowrap; line-height: 1; color: var(--gold-bright); }
+.secret-word::after { content: ''; display: block; width: 72px; height: 3px; margin: min(12px, 3cqh) auto 0; background: var(--gold-bright); border-radius: 2px; }
+/* Урт текст карт дотроо гүйнэ, доод ирмэг нь бүдгэрч үргэлжлэл байгааг мэдэгдэнэ */
+.secret-text { min-height: 0; padding-bottom: 18px; overflow-y: auto; font-size: min(1rem, 6.6cqh); line-height: 1.4; overflow-wrap: anywhere; mask-image: linear-gradient(#000 calc(100% - 22px), #0000); }
+.secret > :not(.secret-text) { flex: none; }
+.greeting-text { font-size: min(1.05rem, 6.4cqh); font-weight: 700; }
 .secret-table { margin-top: min(12px, 2cqh); padding: 6px 18px; border: 2px solid var(--gold-bright); border-radius: 999px; color: var(--gold-bright); font-size: 1.15rem; font-weight: 700; }
 .name-table { margin-left: auto; color: var(--night-text-faint); font-size: .9rem; white-space: nowrap; }
 .deck-hint { text-align: center; }
