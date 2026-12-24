@@ -54,6 +54,7 @@ fieldset.picker { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0;
 .name-table { margin-left: auto; color: var(--night-text-faint); font-size: .9rem; white-space: nowrap; }
 .deck-hint { text-align: center; }
 [data-view=card] .step { width: min(100%, 340px); }
+.deck-flip { display: flex; align-items: center; justify-content: center; gap: 10px; }
 @media (max-height: 760px) {
   :is([data-view=card], [data-view=spin]) .logo { display: none; }
   [data-view=card] #app { justify-content: center; }

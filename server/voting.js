@@ -49,9 +49,17 @@ export function guestRoutes(db) {
 
   router.get('/me', async (req, res) => {
     let voter = await voterOf(req)
+    const ticket = await ticketOf(db, req)
+    // Өмнө нь нэг утсаар өөр нэрээр санал, сугалаанд бүртгүүлж болдог байсан. Санал өгөөгүй бол сугалааны нэр рүү шилжүүлнэ.
+    if (voter?.member_id && ticket && voter.member_id !== ticket.member_id) {
+      const { changes } = await db.run(
+        `DELETE FROM voters WHERE id = ? AND id NOT IN (SELECT voter_id FROM answers)
+         AND NOT EXISTS (SELECT 1 FROM voters WHERE member_id = ? OR name_key = ?)`,
+        voter.id, ticket.member_id, keyOf(ticket.name))
+      if (changes) voter = undefined
+    }
     // Энэ утсаар сугалаа авсан бол тэр нэрээр шууд нэвтэрнэ, дахин нэр сонгуулахгүй
-    const ticket = !voter && (await ticketOf(db, req))
-    if (ticket) voter = await addVoter(req, res, ticket.name, ticket.member_id)
+    if (!voter && ticket) voter = await addVoter(req, res, ticket.name, ticket.member_id)
     if (voter) return res.json(await voterState(voter))
     const members = await db.all(
       'SELECT id, name FROM members WHERE id NOT IN (SELECT member_id FROM voters WHERE member_id IS NOT NULL) ORDER BY id')
@@ -64,6 +72,11 @@ export function guestRoutes(db) {
     const hasMembers = Boolean(await db.get('SELECT 1 FROM members LIMIT 1'))
     const member = hasMembers && (await db.get('SELECT * FROM members WHERE id = ?', Number(req.body?.memberId) || 0))
     if (hasMembers && !member) throw new HttpError(400, 'Нэрээ сонгоно уу.')
+    // Нэг утас нэг хүнийх: сугалаа, санал хоёр өөр нэрээр бүртгэгдэхгүй
+    const ticket = member && (await ticketOf(db, req))
+    if (ticket && ticket.member_id !== member.id) {
+      throw new HttpError(409, `Энэ утсаар ${ticket.name} нэрээр сугалаа авсан тул өөр нэрээр орох боломжгүй. Буруу бол зохион байгуулагчид хандана уу.`)
+    }
     const name = member ? member.name : clean(req.body?.name)
     if (name.length < 2) throw new HttpError(400, 'Нэрээ бичнэ үү.')
     if (name.length > 50) throw new HttpError(400, 'Нэр 50 тэмдэгтээс урт байна.')
@@ -111,14 +124,21 @@ export function guestRoutes(db) {
   router.get('/lottery', async (req, res) => {
     const ticket = await ticketOf(db, req)
     if (ticket) return res.json({ ticket: await ticketView(db, ticket) })
-    const members = await db.all(
+    const free = await db.all(
       'SELECT id, name, table_no AS "table" FROM members WHERE id NOT IN (SELECT member_id FROM tickets) ORDER BY id')
-    res.json({ ticket: null, members, tables: lotterySettings(await loadSettings(db)).tables })
+    // Энэ утсаар санал өгөхөөр бүртгүүлсэн бол зөвхөн тэр хүний дугаарыг авна
+    const voter = await voterOf(req)
+    const members = voter?.member_id ? free.filter((m) => m.id === voter.member_id) : free
+    res.json({ ticket: null, owner: voter?.member_id ? voter.name : null, members, tables: lotterySettings(await loadSettings(db)).tables })
   })
 
   router.post('/lottery', async (req, res) => {
     let ticket = await ticketOf(db, req)
     if (!ticket) {
+      const voter = await voterOf(req)
+      if (voter?.member_id && voter.member_id !== Number(req.body?.memberId)) {
+        throw new HttpError(409, `Энэ утсаар ${voter.name} нэрээр бүртгүүлсэн тул өөр хүний дугаар авах боломжгүй. Буруу бол зохион байгуулагчид хандана уу.`)
+      }
       const drawn = await drawTicket(db, Number(req.body?.memberId), req.body?.table)
       setCookie(req, res, 'ticket', drawn.token)
       ticket = drawn.ticket

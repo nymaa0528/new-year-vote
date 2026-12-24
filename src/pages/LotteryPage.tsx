@@ -6,22 +6,25 @@ import { Page } from '../components/Page'
 import { TicketDeck } from '../components/TicketDeck'
 import { Wreath } from '../components/Wreath'
 import { api, messageOf, statusOf } from '../lib/api'
+import { haptic, useChoiceHaptics } from '../lib/haptics'
 import { useTitle } from '../lib/hooks'
 import type { LotteryState, PersonChoice, Ticket } from '../lib/types'
 
 const CELEBRATE_MS = 3500
 const REEL_LENGTH = 28
 const REEL_MS = 3600
+const TICK_GAP_MS = 60 // эхэндээ тоо хэт хурдан солигдох тул чичиргээ нийлж бувтнахаас сэргийлнэ
 
 type View =
   | { name: 'loading' }
   | { name: 'error'; message: string }
-  | { name: 'pick'; members: PersonChoice[]; tables: number }
+  | { name: 'pick'; owner: string | null; members: PersonChoice[]; tables: number }
   | { name: 'spin'; ticket: Ticket; poolSize: number }
   | { name: 'card'; ticket: Ticket; isNew: boolean }
 
 export default function LotteryPage() {
   useTitle('Сугалааны дугаар')
+  useChoiceHaptics()
   const [view, setView] = useState<View>({ name: 'loading' })
   const [isCelebrating, setIsCelebrating] = useState(false)
 
@@ -30,7 +33,7 @@ export default function LotteryPage() {
       const state = await api<LotteryState>('GET', '/lottery')
       setView(state.ticket
         ? { name: 'card', ticket: state.ticket, isNew: false }
-        : { name: 'pick', members: state.members, tables: state.tables })
+        : { name: 'pick', owner: state.owner, members: state.members, tables: state.tables })
     } catch (e) {
       setView({ name: 'error', message: messageOf(e) })
     }
@@ -45,7 +48,7 @@ export default function LotteryPage() {
   }, [isCelebrating])
 
   const showCard = useCallback((ticket: Ticket) => {
-    navigator.vibrate?.(80)
+    haptic('success')
     setIsCelebrating(true)
     setView({ name: 'card', ticket, isNew: true })
   }, [])
@@ -58,8 +61,9 @@ export default function LotteryPage() {
         <div id="app">
           {view.name === 'error' && <p className="error">{view.message}</p>}
           {view.name === 'pick' && (view.members.length
-            ? <PickForm members={view.members} tables={view.tables} onStale={start}
+            ? <PickForm owner={view.owner} members={view.members} tables={view.tables} onStale={start}
                 onTicket={(ticket) => setView({ name: 'spin', ticket, poolSize: Math.max(50, view.members.length) })} />
+            : view.owner ? <><h1>{view.owner}</h1><p className="who">Таны сугалааны дугаарыг өөр утсаар авсан байна. Та аваагүй бол зохион байгуулагчид хандана уу.</p></>
             : <><h1>Сугалаа удахгүй эхэлнэ</h1><p className="who">Хэсэг хүлээгээд хуудсаа дахин ачаална уу.</p></>)}
           {view.name === 'spin' && <NumberReel ticket={view.ticket} poolSize={view.poolSize} onDone={showCard} />}
           {view.name === 'card' && <TicketDeck ticket={view.ticket} isNew={view.isNew} />}
@@ -69,13 +73,14 @@ export default function LotteryPage() {
   )
 }
 
-function PickForm({ members, tables, onTicket, onStale }: {
+function PickForm({ owner, members, tables, onTicket, onStale }: {
+  owner: string | null
   members: PersonChoice[]
   tables: number
   onTicket: (ticket: Ticket) => void
   onStale: () => void
 }) {
-  const [picked, setPicked] = useState<PersonChoice | null>(null)
+  const [picked, setPicked] = useState<PersonChoice | null>(owner ? members[0] : null)
   const [error, setError] = useState('')
   const [isSending, setIsSending] = useState(false)
   const { ask, dialog } = useConfirmPerson()
@@ -90,14 +95,18 @@ function PickForm({ members, tables, onTicket, onStale }: {
     event.preventDefault()
     const table = Number(new FormData(event.currentTarget).get('table'))
     setError('')
-    if (!picked) return setError('Нэрээ сонгоно уу.')
-    if (!picked.table && !table) return setError('Ширээгээ сонгоно уу.')
+    const missing = !picked ? 'Нэрээ сонгоно уу.' : !picked.table && !table ? 'Ширээгээ сонгоно уу.' : ''
+    if (!picked || missing) {
+      haptic('error')
+      return setError(missing)
+    }
     if (!(await ask({ name: picked.name, table: picked.table || table }))) return
     setIsSending(true)
     try {
       const { ticket } = await api<{ ticket: Ticket }>('POST', '/lottery', { memberId: picked.id, table })
       onTicket(ticket)
     } catch (e) {
+      haptic('error')
       setError(messageOf(e))
       setIsSending(false)
       // Өөр хүн авсан нэрийг жагсаалтаас хасна
@@ -108,7 +117,7 @@ function PickForm({ members, tables, onTicket, onStale }: {
     <form noValidate onSubmit={submit} key={members.map((m) => m.id).join()}>
       {dialog}
       <h1>Сугалааны дугаар авах</h1>
-      <NamePicker members={members} onPick={setPicked} />
+      {owner ? <p className="voter-name">{owner}</p> : <NamePicker members={members} onPick={setPicked} />}
       <fieldset ref={tablePicker} className="picker" hidden={!needsTable}>
         <legend>Таны ширээ</legend>
         <div className="tables">
@@ -130,6 +139,7 @@ function PickForm({ members, tables, onTicket, onStale }: {
 function NumberReel({ ticket, poolSize, onDone }: { ticket: Ticket; poolSize: number; onDone: (ticket: Ticket) => void }) {
   const [numbers] = useState(() => Array.from({ length: REEL_LENGTH }, () => 1 + Math.floor(Math.random() * poolSize)))
   const [isRolling, setIsRolling] = useState(false)
+  const strip = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const isReduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     const roll = setTimeout(() => setIsRolling(true), 60)
@@ -139,11 +149,29 @@ function NumberReel({ ticket, poolSize, onDone }: { ticket: Ticket; poolSize: nu
       clearTimeout(done)
     }
   }, [ticket, onDone])
+
+  // Тоо солигдох бүрд товшино: хөдөлгөөн удаашрахад чичиргээ ч удааширна
+  useEffect(() => {
+    if (!isRolling) return
+    let shown = 0
+    let lastTick = 0
+    let frame = requestAnimationFrame(function follow(now) {
+      const style = getComputedStyle(strip.current!)
+      const index = Math.round(-new DOMMatrix(style.transform).m42 / parseFloat(style.fontSize))
+      if (index !== shown && now - lastTick > TICK_GAP_MS) {
+        haptic('tick')
+        shown = index
+        lastTick = now
+      }
+      frame = requestAnimationFrame(follow)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [isRolling])
   return (
     <div className="spinner">
       <Wreath>
         <div className="reel">
-          <div className="strip" style={isRolling ? { transform: `translateY(${-REEL_LENGTH}em)` } : undefined}>
+          <div ref={strip} className="strip" style={isRolling ? { transform: `translateY(${-REEL_LENGTH}em)` } : undefined}>
             {[...numbers, ticket.number].map((n, i) => <span key={i}>{n}</span>)}
           </div>
         </div>

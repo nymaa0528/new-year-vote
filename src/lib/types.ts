@@ -77,4 +77,4 @@ export type VoterState =
   | { name: string; answered: number; pending: PendingQuestion[] }
 
 export type Ticket = { name: string; number: number; table: number; isAgent: boolean; text: string }
-export type LotteryState = { ticket: Ticket } | { ticket: null; members: PersonChoice[]; tables: number }
+export type LotteryState = { ticket: Ticket } | { ticket: null; owner: string | null; members: PersonChoice[]; tables: number }

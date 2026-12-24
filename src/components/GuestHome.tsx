@@ -26,11 +26,11 @@ function LotteryCard({ name }: { name: string }) {
     api<LotteryState>('GET', '/lottery').then(setLottery, () => {})
   }, [])
   if (lottery?.ticket) {
-    const { number, table } = lottery.ticket
+    const { number, table, name: holder } = lottery.ticket
     return (
       <a className="home-card home-ticket" href="/lottery">
-        <span><small>Таны дугаар</small><b>{number}</b></span>
-        <span><small>Таны ширээ</small><b>{table}</b></span>
+        <span><small>{holder === name ? 'Таны дугаар' : `${holder}, дугаар`}</small><b>{number}</b></span>
+        <span><small>{holder === name ? 'Таны ширээ' : 'Ширээ'}</small><b>{table}</b></span>
         <span className="home-more">Картаа харах</span>
       </a>
     )

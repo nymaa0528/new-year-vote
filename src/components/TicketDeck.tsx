@@ -1,4 +1,5 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
+import { haptic } from '../lib/haptics'
 import type { Ticket } from '../lib/types'
 
 const SWAP_MS = 320
@@ -12,6 +13,7 @@ export function TicketDeck({ ticket, isNew }: { ticket: Ticket; isNew: boolean }
   const back = useRef<HTMLElement>(null)
   const isMoving = useRef(false)
   const startX = useRef<number | null>(null)
+  const isPastSwipe = useRef(false)
   const topCard = () => (isFront ? front : back).current!
 
   // Эхний гарч ирэх хөдөлгөөн шударсны дараа дахин тоглохгүй
@@ -23,6 +25,7 @@ export function TicketDeck({ ticket, isNew }: { ticket: Ticket; isNew: boolean }
   function swap(direction: number) {
     if (isMoving.current) return
     isMoving.current = true
+    haptic('flip')
     const leaving = topCard()
     leaving.style.transition = ''
     leaving.style.transform = `translateX(${direction * 125}%) rotate(${direction * 14}deg)`
@@ -37,6 +40,7 @@ export function TicketDeck({ ticket, isNew }: { ticket: Ticket; isNew: boolean }
     const top = topCard()
     if (isMoving.current || !top.contains(event.target as Node)) return
     startX.current = event.clientX
+    isPastSwipe.current = false
     top.setPointerCapture(event.pointerId)
     top.style.transition = 'none'
   }
@@ -44,6 +48,10 @@ export function TicketDeck({ ticket, isNew }: { ticket: Ticket; isNew: boolean }
     if (startX.current === null) return
     const dx = event.clientX - startX.current
     topCard().style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`
+    // Тавихад карт эргэх цэгийг давах, буцах бүрд мэдрүүлнэ
+    const isPast = Math.abs(dx) > SWIPE_PX
+    if (isPast !== isPastSwipe.current) haptic('tick')
+    isPastSwipe.current = isPast
   }
   function onRelease(event: PointerEvent) {
     if (startX.current === null) return
@@ -72,8 +80,13 @@ export function TicketDeck({ ticket, isNew }: { ticket: Ticket; isNew: boolean }
           <p className="ticket-table">Таны ширээ <b>{ticket.table}</b></p>
         </article>
       </div>
-      <p className="who deck-hint" hidden={!isFront}>Картаа хажуу тийш шударч ард нь юу байгааг хараарай</p>
-      <button type="button" className="step" onClick={() => swap(1)}>{isFront ? 'Ард нь харах' : 'Дугаараа харах'}</button>
+      <p className="who deck-hint" hidden={!isFront}>Картаа swipe хийж эргүүлээд, ард нь юу бичсэнийг хараарай</p>
+      <button type="button" className="step deck-flip" onClick={() => swap(1)}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 11a8 8 0 0 1 14-4.5L20 9M20 4v5h-5M20 13a8 8 0 0 1-14 4.5L4 15M4 20v-5h5" />
+        </svg>
+        {isFront ? 'Картаа эргүүлэх' : 'Дугаараа харах'}
+      </button>
     </>
   )
 }

@@ -1,9 +1,10 @@
-import { type FormEvent, type ReactNode, useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { type FormEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useConfirmPerson } from '../components/ConfirmPerson'
 import { GuestHome } from '../components/GuestHome'
 import { NamePicker } from '../components/NamePicker'
 import { Page } from '../components/Page'
 import { ApiError, api, messageOf, statusOf } from '../lib/api'
+import { haptic, useChoiceHaptics } from '../lib/haptics'
 import { usePolling, useTitle } from '../lib/hooks'
 import type { PendingQuestion, PersonChoice, VoterState } from '../lib/types'
 
@@ -12,6 +13,7 @@ const keyOf = (state: VoterState) =>
 
 export function VotePage() {
   useTitle('Шинэ жилийн санал хураалт')
+  useChoiceHaptics()
   // key өөрчлөгдөөгүй бол хуучин төлөвөө хадгална: бичиж буй хариулт арчигдахгүй
   const [shown, setShown] = useState<{ key: string; round: number; state: VoterState } | null>(null)
   const [error, setError] = useState('')
@@ -41,6 +43,14 @@ export function VotePage() {
   useLayoutEffect(() => void scrollTo(0, 0), [viewKey])
 
   const state = shown?.state
+  // Хүлээж байхад нь асуулт нээгдвэл анхаарлыг нь татна
+  const isWaiting = Boolean(state?.name && !state.pending.length)
+  const wasWaiting = useRef(false)
+  useEffect(() => {
+    if (wasWaiting.current && !isWaiting) haptic('attention')
+    wasWaiting.current = isWaiting
+  }, [isWaiting])
+
   const formProps = { onDone: show, onStale: startOver }
   return (
     <Page className="vote" view={state?.name ? 'vote' : state ? 'join' : undefined}>
@@ -73,8 +83,12 @@ function GuestForm({ button, onSubmit, onDone, onStale, children }: FormProps & 
     setIsSending(true)
     try {
       const state = await onSubmit(new FormData(event.currentTarget))
-      if (state) onDone(state)
+      if (state) {
+        haptic('success')
+        onDone(state)
+      }
     } catch (e) {
+      haptic('error')
       setError(messageOf(e))
       // Хаагдсан эсвэл аль хэдийн хариулсан асуулт бол дараагийнх руу шилжинэ
       if ([401, 404, 409].includes(statusOf(e) ?? 0)) setTimeout(onStale, 2000)

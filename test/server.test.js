@@ -530,7 +530,7 @@ test('баг: нэрээ сонгож орно, өөрийн багийн хүн
 
 test('сугалаа авсан утсаар санал өгөхөд нэрээ дахин сонгохгүй', async () => {
   const admin = await adminDevice()
-  const people = ['Ану', 'Болд', 'Цэцэг', 'Тэмүүлэн', 'Э. Сараа', 'Хонгор', 'Мөнх']
+  const people = ['Ану', 'Болд', 'Цэцэг', 'Тэмүүлэн', 'Э. Сараа', 'Хонгор', 'Мөнх', 'Дулмаа']
   await admin('PUT', '/admin/lottery', { tables: 2, agentText: 'Нууц', greeting: 'Мэнд', members: people.map((name) => ({ name, table: null })) })
   const members = (await device()('GET', '/lottery')).body.members
   const id = (name) => members.find((m) => m.name === name).id
@@ -548,6 +548,45 @@ test('сугалаа авсан утсаар санал өгөхөд нэрээ 
   const late = device()
   await late('POST', '/lottery', { memberId: id('Мөнх'), table: 2 })
   assert.equal((await late('GET', '/me')).body.name, null)
+  assert.equal((await late('POST', '/join', { memberId: id('Болд') })).status, 409) // сугалаа авснаас өөр нэрээр орохгүй
+
+  // Эхлээд санал өгөхөөр бүртгүүлсэн утас зөвхөн өөрийнхөө дугаарыг авна
+  const voter = device()
+  assert.equal((await voter('POST', '/join', { memberId: id('Дулмаа') })).status, 200)
+  const lottery = (await voter('GET', '/lottery')).body
+  assert.deepEqual([lottery.owner, lottery.members.map((m) => m.name)], ['Дулмаа', ['Дулмаа']])
+  assert.equal((await voter('POST', '/lottery', { memberId: id('Болд'), table: 1 })).status, 409)
+  assert.equal((await voter('POST', '/lottery', { memberId: id('Дулмаа'), table: 1 })).body.ticket.name, 'Дулмаа')
+})
+
+test('өмнө нь хоёр нэрээр бүртгүүлсэн утас сугалааны нэр рүүгээ шилжинэ, өгсөн санал алдагдахгүй', async () => {
+  const dbPath = tempDb()
+  const { app } = await createApp({ adminPassword: 'nuuts-ug', imagesDir, dbPath })
+  const own = app.listen(0)
+  await new Promise((resolve) => own.once('listening', resolve))
+  const db = new DatabaseSync(dbPath)
+  for (const [id, name] of [[1, 'Чинбат'], [2, 'Мөнхдэлгэр'], [3, 'Туяа'], [4, 'Сараа']]) {
+    db.prepare('INSERT INTO members (id, name, name_key) VALUES (?, ?, ?)').run(id, name, name.toLowerCase())
+  }
+  const mixUp = (voterId, voterName, ticketId) => {
+    db.prepare('INSERT INTO voters (name, name_key, token, member_id) VALUES (?, ?, ?, ?)').run(voterName, voterName.toLowerCase(), `v${voterId}`, voterId)
+    db.prepare('INSERT INTO tickets (member_id, number, table_no, token) VALUES (?, ?, 1, ?)').run(ticketId, ticketId, `t${ticketId}`)
+    return async () => (await (await fetch(`http://localhost:${own.address().port}/api/me`, { headers: { cookie: `voter=v${voterId}; ticket=t${ticketId}` } })).json()).name
+  }
+  const names = () => db.prepare('SELECT name FROM voters ORDER BY name').all().map((v) => v.name)
+  try {
+    const phone = mixUp(2, 'Мөнхдэлгэр', 1)
+    assert.equal(await phone(), 'Чинбат')
+    assert.deepEqual(names(), ['Чинбат'])
+
+    const voted = mixUp(3, 'Туяа', 4)
+    db.exec("INSERT INTO questions (id, text) VALUES (1, 'Асуулт?'); INSERT INTO answers (voter_id, question_id, text) SELECT id, 1, 'А' FROM voters WHERE name = 'Туяа'")
+    assert.equal(await voted(), 'Туяа')
+    assert.deepEqual(names(), ['Туяа', 'Чинбат'])
+  } finally {
+    db.close()
+    own.close()
+  }
 })
 
 test('гишүүд, баг, сугалааны тохиргоо JSON файлд хадгалагдаж, эхлэхэд автоматаар орно', async () => {
