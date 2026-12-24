@@ -88,7 +88,7 @@ export function TicketDeck({ ticket, isNew }: { ticket: Ticket; isNew: boolean }
         </svg>
         {isFront ? 'Картаа эргүүлэх' : 'Дугаараа харах'}
       </button>
-      {ticket.isAgent && !isFront && <Link className="agent-photos" to="/photos">Зураг илгээх</Link>}
+      {ticket.isAgent && !isFront && <Link className="card-link" to="/photos">Зураг илгээх</Link>}
     </>
   )
 }

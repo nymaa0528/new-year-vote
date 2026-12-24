@@ -29,14 +29,14 @@ createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <Suspense>
         <Routes>
-          <Route path="/" element={<VotePage />} />
+          <Route path="/vote" element={<VotePage />} />
           <Route path="/lottery" element={<LotteryPage />} />
           <Route path="/photos" element={<AgentPhotosPage />} />
           <Route path="/lottery-screen" element={<LotteryScreenPage />} />
           <Route path="/screen" element={<ScreenPage />} />
           <Route path="/camera" element={<CameraPage />} />
           <Route path="/admin" element={<AdminPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/vote" replace />} />
         </Routes>
       </Suspense>
     </BrowserRouter>

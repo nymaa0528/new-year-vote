@@ -1,4 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { useConfirmPerson } from '../components/ConfirmPerson'
 import { Fireworks } from '../components/Fireworks'
 import { NamePicker } from '../components/NamePicker'
@@ -66,7 +67,12 @@ export default function LotteryPage() {
             : view.owner ? <><h1>{view.owner}</h1><p className="who">Таны сугалааны дугаарыг өөр утсаар авсан байна. Та аваагүй бол зохион байгуулагчид хандана уу.</p></>
             : <><h1>Сугалаа удахгүй эхэлнэ</h1><p className="who">Хэсэг хүлээгээд хуудсаа дахин ачаална уу.</p></>)}
           {view.name === 'spin' && <NumberReel ticket={view.ticket} poolSize={view.poolSize} onDone={showCard} />}
-          {view.name === 'card' && <TicketDeck ticket={view.ticket} isNew={view.isNew} />}
+          {view.name === 'card' && (
+            <>
+              <TicketDeck ticket={view.ticket} isNew={view.isNew} />
+              <Link className="card-link" to="/vote">Санал хураалт руу буцах</Link>
+            </>
+          )}
         </div>
       </main>
     </Page>
