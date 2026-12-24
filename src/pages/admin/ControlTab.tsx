@@ -47,7 +47,8 @@ export function ControlTab() {
 function ImagesControl() {
   const { state: { screen, images }, act } = useAdmin()
   const notes = {
-    slides: images.length ? `Дэлгэц дээр ${images.length} зураг ээлжлэн гарч байна.` : 'Зураг оруулаагүй тул шинэ жилийн мэндчилгээ гарч байна.',
+    slides: screen.imageId ? 'Сонгосон зураг дэлгэц дээр тогтсон.'
+      : images.length ? `Дэлгэц дээр ${images.length} зураг ээлжлэн гарч байна. Аль нэгийг нь үзүүлэх бол доороос дарна уу.` : 'Зураг оруулаагүй тул шинэ жилийн мэндчилгээ гарч байна.',
     artist: 'Artist дуулах үеийн тайзны гэрлийн бичлэг гарч байна.',
     party: 'Party-ийн тайзны гэрлийн бичлэг гарч байна.',
   }
@@ -59,6 +60,19 @@ function ImagesControl() {
           <button key={id} type="button" aria-pressed={id === screen.backdrop} onClick={() => act('PATCH', '/admin/screen', { backdrop: id })}>{label}</button>
         ))}
       </div>
+      {screen.backdrop === 'slides' && images.length > 0 && (
+        <>
+          {screen.imageId && <StageButton className="step" onClick={() => act('PATCH', '/admin/screen', { imageId: null })}>Бүгдийг ээлжлэн гаргах</StageButton>}
+          <div className="image-picks">
+            {images.map(({ id, url }, i) => (
+              <button key={id} type="button" aria-pressed={id === screen.imageId} aria-label={`${i + 1}-р зургийг үзүүлэх`}
+                onClick={() => act('PATCH', '/admin/screen', { imageId: id === screen.imageId ? null : id })}>
+                <img src={url} alt="" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
     </>
   )
 }
@@ -280,7 +294,7 @@ function DubControl() {
               )
             })}
           </div>
-          {!started && <StageButton className="primary" disabled={!revealed.length} onClick={() => patch({ start: true })}>Сонголт дууссан, дубаа эхлүүлэх</StageButton>}
+          {!started && <StageButton className="primary" disabled={!revealed.length} onClick={() => patch({ start: true })}>Start dubbing</StageButton>}
           {revealed.length > 0 && <ConfirmButton className="step" onClick={() => patch({ reset: true })}>Бүх картыг дахин нуух</ConfirmButton>}
         </>
       )}

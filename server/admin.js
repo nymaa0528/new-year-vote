@@ -123,6 +123,8 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
         questionId: selected('screen_question'),
         backdrop: BACKDROPS.includes(setting('screen_backdrop')) ? setting('screen_backdrop') : 'slides',
         quizStep: Number(setting('quiz_step', '0')),
+        // Тайзан дээр тогтоосон зураг, null бол ээлжлэн солигдоно
+        imageId: images.find((i) => i.id === Number(setting('screen_image', '0')))?.id ?? null,
       },
       draw: drawState(members, draws, setting),
       agents: agentState(agents, setting),
@@ -145,7 +147,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
   })
 
   router.patch('/screen', async (req, res) => {
-    const { mode, questionId, started, revealed, playing, backdrop, quizStep, agentStep, scoreStep } = req.body ?? {}
+    const { mode, questionId, started, revealed, playing, backdrop, quizStep, agentStep, scoreStep, imageId } = req.body ?? {}
     if (mode !== undefined && !SCREEN_MODES.includes(mode)) throw new HttpError(400, 'Дэлгэцийн горим буруу байна.')
     if (backdrop !== undefined && !BACKDROPS.includes(backdrop)) throw new HttpError(400, 'Дэлгэцийн төрөл буруу байна.')
     // Quiz-ийн хуудасны тоо тайзны кодонд байдаг тул энд зөвхөн хязгаарыг шалгана
@@ -190,6 +192,11 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
       if (scoreStep !== undefined) {
         if (!Number.isInteger(scoreStep) || scoreStep < 0 || scoreStep > scoreState(setting).rounds.length) throw new HttpError(400, 'Үе олдсонгүй.')
         changes.push(['score_step', String(scoreStep)])
+      }
+      if (before !== 'images' && after === 'images') changes.push(['screen_image', '0'])
+      if (imageId !== undefined) {
+        if (imageId !== null && !(await tx.get('SELECT 1 FROM images WHERE id = ?', Number(imageId) || 0))) throw new HttpError(404, 'Зураг олдсонгүй.')
+        changes.push(['screen_image', String(Number(imageId))])
       }
       if (backdrop !== undefined) changes.push(['screen_backdrop', backdrop])
       if (quizStep !== undefined) changes.push(['quiz_step', String(quizStep)])

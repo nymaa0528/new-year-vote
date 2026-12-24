@@ -112,11 +112,11 @@ test('тайзны дэлгэцийг удирдлагаас солино', asyn
   assert.equal((await screen()).mode, 'images')
   const { id } = (await admin('POST', '/admin/questions', { text: 'Дэлгэцийн асуулт?' })).body
   await admin('PATCH', '/admin/screen', { mode: 'vote', questionId: id })
-  assert.deepEqual(await screen(), { mode: 'vote', questionId: id, backdrop: 'slides', quizStep: 0 })
+  assert.deepEqual(await screen(), { mode: 'vote', questionId: id, backdrop: 'slides', quizStep: 0, imageId: null })
   assert.equal((await admin('PATCH', '/admin/screen', { mode: 'buruu' })).status, 400)
   // “Зураг” хэсэгт тайзан дээр зураг, Artist, Party-ийн аль нь гарахыг сонгоно
   await admin('PATCH', '/admin/screen', { mode: 'images', backdrop: 'artist' })
-  assert.deepEqual(await screen(), { mode: 'images', questionId: id, backdrop: 'artist', quizStep: 0 })
+  assert.deepEqual(await screen(), { mode: 'images', questionId: id, backdrop: 'artist', quizStep: 0, imageId: null })
   assert.equal((await admin('PATCH', '/admin/screen', { backdrop: 'disco' })).status, 400)
   await admin('PATCH', '/admin/screen', { backdrop: 'slides' })
   // Game 1: Quiz-ийн танилцуулга, үе бүрийн дүрмийг дарааллаар нь гаргана
@@ -817,4 +817,27 @@ test('багийн оноо: үеүдийн оноо нэмэгдэж, ширэ�
   await admin('PATCH', '/admin/screen', { mode: 'scores' })
   assert.equal((await scores()).step, 0)
   await admin('PATCH', '/admin/screen', { mode: 'images' })
+})
+
+test('сонгосон зургийг тайзан дээр тогтооно, устгавал эсвэл дахин ороход ээлжлэн гарна', async () => {
+  const admin = await adminDevice()
+  const pinned = async () => (await admin('GET', '/admin/state')).body.screen.imageId
+  const pin = async (imageId) => (await admin('PATCH', '/admin/screen', { imageId })).status
+  await admin('PATCH', '/admin/screen', { mode: 'images' })
+  const [first, second] = [(await admin('POST', '/admin/images', png)).body.id, (await admin('POST', '/admin/images', png)).body.id]
+  assert.equal(await pinned(), null)
+  assert.equal(await pin(second), 200)
+  assert.equal(await pinned(), second)
+  assert.equal(await pin(99_999), 404)
+  assert.equal(await pin(null), 200)
+  assert.equal(await pinned(), null)
+
+  await pin(first)
+  await admin('PATCH', '/admin/screen', { mode: 'game3' })
+  await admin('PATCH', '/admin/screen', { mode: 'images' })
+  assert.equal(await pinned(), null)
+  await pin(first)
+  await admin('DELETE', `/admin/images/${first}`)
+  assert.equal(await pinned(), null)
+  await admin('DELETE', `/admin/images/${second}`)
 })

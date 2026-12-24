@@ -59,7 +59,7 @@ export type AdminState = {
   questions: Question[]
   voters: { id: number; name: string; answered: number }[]
   images: { id: number; url: string }[]
-  screen: { mode: ScreenMode; questionId: number | null; backdrop: Backdrop; quizStep: number }
+  screen: { mode: ScreenMode; questionId: number | null; backdrop: Backdrop; quizStep: number; imageId: number | null }
   draw: Draw
   agents: { list: Agent[]; step: number; lastStep: number }
   scores: Scores

@@ -35,8 +35,8 @@ export function MediaTab() {
         <Uploader label="Зураг нэмэх" noun="зургийг" accept={IMAGE_TYPES} multiple upload={(file) => uploadMedia(uploads, 'image', '/admin/images', file)} />
       </section>
       <section className="panel stack">
-        <h2>Дубын бичлэг</h2>
-        <p className="muted">“Дуб” горимд тайзны дэлгэц дээр тоглоно. MP4 эсвэл WEBM.</p>
+        <h2>Movie Dubbing бичлэг</h2>
+        <p className="muted">“Game 2” хэсэгт тайзны дэлгэц дээр тоглоно. MP4 эсвэл WEBM.</p>
         <ul>
           {dub.videos.map((video) => (
             <li key={video.id} className="voter">

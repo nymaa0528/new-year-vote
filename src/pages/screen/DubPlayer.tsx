@@ -79,7 +79,7 @@ export function DubPlayer({ state, isPreview, onAction }: { state: AdminState | 
   return (
     <section className="dub">
       <video ref={player} src={url} preload="auto" playsInline hidden={!url || isBroken} onEnded={reportEnded} onPause={resume} onError={() => setBrokenUrl(url)} />
-      <h1 hidden={Boolean(url)}>Дуб удахгүй эхэлнэ</h1>
+      <h1 hidden={Boolean(url)}>Movie Dubbing</h1>
       {isBroken && <h1>Энэ бичлэгийг хөтөч тоглуулж чадахгүй байна. H.264 MP4 болгож хөрвүүлнэ үү.</h1>}
       {needsClick && !isPreview && !dub?.muted && <p className="dub-hint">Дуу гаргахын тулд дэлгэц дээр нэг дарна уу</p>}
       {onAction && state?.screen.mode === 'dub' && dub?.view === 'video' && <DubControls isPlaying={dub.playing} onAction={onAction} />}

@@ -30,7 +30,7 @@ export default function ScreenPage() {
     },
     () => (sound ? `/admin/state?sound=${sound.isLocked() ? 'locked' : 'ready'}` : '/admin/state'),
   )
-  const slides = useSlides(state?.images)
+  const slides = useSlides(state?.images, state?.screen.imageId)
 
   const volume = state?.sound.volume
   const tests = state?.sound.tests
@@ -67,7 +67,13 @@ export default function ScreenPage() {
     if (!state) return
     const { questions, screen, scores } = state
     if (screen.mode === 'scores') return showScoreStep(scores.step + step)
-    if (screen.mode === 'images') return slides.move(step)
+    if (screen.mode === 'images') {
+      if (screen.imageId === null) return slides.move(step)
+      const { images } = state
+      const index = images.findIndex((i) => i.id === screen.imageId)
+      await api('PATCH', '/admin/screen', { imageId: images[(index + step + images.length) % images.length].id }).catch(() => {})
+      return refresh()
+    }
     if (screen.mode !== 'vote' || !questions.length) return
     const index = questions.findIndex((q) => q.id === screen.questionId)
     const questionId = questions[(index + step + questions.length) % questions.length].id
@@ -119,7 +125,8 @@ export default function ScreenPage() {
   )
 }
 
-function useSlides(images: AdminState['images'] = []) {
+/** Зураг тогтоосон бол түүн дээрээ зогсож, болиулахад тэндээсээ үргэлжилнэ */
+function useSlides(images: AdminState['images'] = [], pinnedId: number | null = null) {
   const key = images.map((i) => i.id).join()
   const count = images.length
   const [position, setPosition] = useState({ key, index: 0 })
@@ -131,10 +138,12 @@ function useSlides(images: AdminState['images'] = []) {
   useEffect(() => {
     latest.current = show
   })
+  const pinned = images.findIndex((i) => i.id === pinnedId)
   useEffect(() => {
+    if (pinned >= 0) return setPosition({ key, index: pinned })
     const timer = setInterval(() => latest.current(1), SLIDE_MS)
     return () => clearInterval(timer)
-  }, [restarts])
+  }, [restarts, key, pinned])
   return {
     index,
     move(step: number) {

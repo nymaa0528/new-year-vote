@@ -2,7 +2,7 @@ import { type CSSProperties, useState } from 'react'
 import { messageOf } from '../../lib/api'
 import type { Dub } from '../../lib/types'
 
-const TITLE = 'Кино дуб'
+const TITLE = 'Movie Dubbing'
 const PICK_TEXT = 'Баг бүр нэг дугаар сонгоорой. Ард нь ямар кино нуугдаж байгаа вэ?'
 const PICKED_TEXT = 'Бүх кино эзнээ оллоо'
 const STARTED_TEXT = 'Бэлэн болсон баг тайзан дээр гарна уу'
@@ -57,7 +57,7 @@ function Cards({ dub: { videos, revealed, started, played }, isLocked, act }: { 
           })}
         </ul>
       )}
-      {!isLocked && videos.length > 0 && <button type="button" className="primary" disabled={started || !revealed.length} onClick={() => act({ start: true })}>Дубаа эхлүүлэх</button>}
+      {!isLocked && videos.length > 0 && <button type="button" className="primary" disabled={started || !revealed.length} onClick={() => act({ start: true })}>Start dubbing</button>}
     </div>
   )
 }
