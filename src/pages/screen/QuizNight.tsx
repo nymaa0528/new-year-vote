@@ -1,94 +1,57 @@
-import type { CSSProperties } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useKeydown } from '../../lib/hooks'
+import { QUIZ_ROUNDS, QUIZ_STEPS, type QuizRound } from '../../lib/quiz'
+import type { AdminState } from '../../lib/types'
 
-type Round = { name: string; lead: string; count: string; points: string; rules: string[] }
-
-/** Game 1: Quiz Night. Текстийг эндээс засна. */
-const INTRO = 'Баг бүр нийлж, хамтдаа хариулна. Гурван үеийн оноог нийлүүлээд хамгийн их оноотой баг ялна.'
-const ROUNDS: Round[] = [
-  {
-    name: 'Soundtrack Quiz',
-    lead: 'Аль киноны дуу вэ?',
-    count: '5 асуулт',
-    points: 'Зөв хариулт бүрт 1 оноо',
-    rules: [
-      'Кино, олон ангит киноны алдартай дууны хэсгийг тоглуулна.',
-      'Дууг сонсоод аль кинонийх болохыг багаараа таана.',
-      'Багаараа зөвлөлдөөд нэг л хариулт өгнө.',
-    ],
-  },
-  {
-    name: 'Тэнэг тайлбар',
-    lead: 'Энэ ямар кино вэ?',
-    count: '5 асуулт',
-    points: 'Зөв хариулт бүрт 1 оноо',
-    rules: [
-      'Алдартай киноны гол үйл явдлыг санаатайгаар тэнэгээр тайлбарласныг дэлгэц дээр гаргана.',
-      'Тайлбарыг уншаад аль кино болохыг багаараа таана.',
-      'Багаараа зөвлөлдөөд нэг л хариулт өгнө.',
-    ],
-  },
-  {
-    name: 'Fictionary',
-    lead: 'Үгийг таа!',
-    count: 'Хурдны үе',
-    points: 'Хамгийн түрүүнд таасан баг 3 оноо',
-    rules: [
-      'Баг бүрээс нэг хүн гарч ирээд өгөгдсөн үгийг харна.',
-      'Тэр хүн үгийг хэлэлгүйгээр багийнхандаа харуулж ойлгуулна.',
-      'Хамгийн түрүүнд зөв таасан баг 3 оноо авна.',
-    ],
-  },
-]
-
-/** Удирдлагад харагдах алхмууд: эхлээд танилцуулга, дараа нь үе бүрийн дүрэм */
-export const QUIZ_STEPS = ['Танилцуулга', ...ROUNDS.map((r, i) => `${i + 1}. ${r.name}`)]
-
-export function QuizNight({ step = 0 }: { step?: number }) {
-  const index = Math.min(Math.max(step, 0), QUIZ_STEPS.length - 1)
-  return (
-    <section className="quiz">
-      {index === 0 ? <Intro key="intro" /> : <RoundView key={index} number={index} round={ROUNDS[index - 1]} />}
-      <ol className="quiz-progress" aria-hidden="true">
-        {QUIZ_STEPS.map((label, i) => <li key={label} className={i === index ? 'on' : undefined} />)}
-      </ol>
-    </section>
-  )
+type GameWindow = Window & {
+  setup(options: { rounds: QuizRound[]; act: (body: object) => void; muted: boolean }): void
+  show(state: { step: number; revealed: boolean; playing: boolean; run: number; volume: number }): void
 }
 
-function Intro() {
-  return (
-    <div className="quiz-intro">
-      <p className="quiz-eyebrow">Game 1</p>
-      <h1>Quiz Night</h1>
-      <p className="quiz-text">{INTRO}</p>
-      <ol className="quiz-rounds">
-        {ROUNDS.map((round, i) => (
-          <li key={round.name} style={{ '--i': i } as CSSProperties}>
-            <b>{i + 1}</b>
-            <h2>{round.name}</h2>
-            <p>{round.count}</p>
-          </li>
-        ))}
-      </ol>
-    </div>
-  )
+/** Game 1: Movie Trivia Night. Тоглоом public/game1 дотор тусдаа хуудас, төлөвийг нь эндээс дамжуулна. */
+export function QuizNight({ state, onAction }: { state: AdminState | null; onAction?: (body: object) => void }) {
+  return <section className="quiz">{state?.screen.mode === 'game1' && <Game state={state} onAction={onAction} />}</section>
 }
 
-function RoundView({ number, round }: { number: number; round: Round }) {
-  return (
-    <div className="quiz-round">
-      <header>
-        <b className="quiz-number">{number}</b>
-        <p className="quiz-eyebrow">{number}-р үе</p>
-        <h1>{round.name}</h1>
-        <p className="quiz-lead">{round.lead}</p>
-        <p className="quiz-chips"><span>{round.count}</span><span className="gold">{round.points}</span></p>
-      </header>
-      <ol className="quiz-rules">
-        {round.rules.map((rule, i) => (
-          <li key={rule} style={{ '--i': i } as CSSProperties}><b>{i + 1}</b><span>{rule}</span></li>
-        ))}
-      </ol>
-    </div>
-  )
+function Game({ state: { screen, sound }, onAction }: { state: AdminState; onAction?: (body: object) => void }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const [game, setGame] = useState<GameWindow | null>(null)
+  const { quizStep, quizRevealed, quizPlaying, quizRun } = screen
+
+  const latest = useRef(onAction)
+  useEffect(() => {
+    latest.current = onAction
+  })
+  useEffect(() => {
+    const el = frame.current!
+    const connect = () => {
+      const next = el.contentWindow as GameWindow
+      next.setup({ rounds: QUIZ_ROUNDS, act: (body) => latest.current?.(body), muted: !latest.current })
+      setGame(next)
+    }
+    el.addEventListener('ready', connect)
+    return () => el.removeEventListener('ready', connect)
+  }, [])
+  useEffect(() => {
+    game?.show({ step: quizStep, revealed: quizRevealed, playing: quizPlaying, run: quizRun, volume: sound.volume })
+  }, [game, quizStep, quizRevealed, quizPlaying, quizRun, sound.volume])
+
+  useKeydown((event) => {
+    if (!onAction || event.metaKey || event.ctrlKey || event.altKey) return
+    const goTo = (step: number) => {
+      if (step >= 0 && step < QUIZ_STEPS.length && step !== quizStep) onAction({ quizStep: step })
+    }
+    const isQuestion = Boolean(QUIZ_STEPS[quizStep]?.item)
+    if (event.code === 'ArrowRight' || event.code === 'PageDown') goTo(quizStep + 1)
+    if (event.code === 'ArrowLeft' || event.code === 'PageUp') goTo(quizStep - 1)
+    if (event.code === 'KeyH') goTo(0)
+    if (event.code === 'KeyR' && isQuestion) onAction({ quizRevealed: !quizRevealed })
+    if (event.code === 'Space') {
+      event.preventDefault()
+      if (isQuestion) onAction({ quizPlaying: !quizPlaying })
+      else goTo(quizStep + 1)
+    }
+  })
+
+  return <iframe ref={frame} src="/game1/index.html" title="Movie Trivia Night" data-ready={game ? '' : undefined} />
 }

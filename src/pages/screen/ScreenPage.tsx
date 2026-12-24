@@ -123,7 +123,11 @@ export default function ScreenPage() {
       }} />
       <DubPlayer state={state} isPreview={isPreview} onAction={dubAction} />
       <DubMenu dub={state?.dub} isOn={state?.screen.mode === 'dub'} onAction={dubAction} />
-      <QuizNight step={state?.screen.quizStep} />
+      <QuizNight state={state} onAction={isPreview ? undefined : async (body) => {
+        // Сүлжээ түр тасарвал дэлгэц хэвээрээ үлдэнэ
+        await api('PATCH', '/admin/screen', body).catch(() => {})
+        refresh()
+      }} />
       <SecretAgents state={state} sound={sound} />
       <ScoreBoard scores={state?.scores} isOn={state?.screen.mode === 'scores'} sound={sound} onStep={isPreview ? undefined : showScoreStep} />
       <TitleScreen mode={state?.screen.mode} />

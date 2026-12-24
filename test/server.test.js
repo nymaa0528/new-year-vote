@@ -120,19 +120,36 @@ test('хаасан асуулт, буруу хариултыг хүлээж ав
 test('тайзны дэлгэцийг удирдлагаас солино', async () => {
   const admin = await adminDevice()
   const screen = async () => (await admin('GET', '/admin/state')).body.screen
+  const quiz = { quizStep: 0, quizRevealed: false, quizPlaying: false, quizRun: 0 }
   assert.equal((await screen()).mode, 'images')
   const { id } = (await admin('POST', '/admin/questions', { text: 'Дэлгэцийн асуулт?' })).body
   await admin('PATCH', '/admin/screen', { mode: 'vote', questionId: id })
-  assert.deepEqual(await screen(), { mode: 'vote', questionId: id, backdrop: 'slides', quizStep: 0, imageId: null })
+  assert.deepEqual(await screen(), { mode: 'vote', questionId: id, backdrop: 'slides', ...quiz, imageId: null })
   assert.equal((await admin('PATCH', '/admin/screen', { mode: 'buruu' })).status, 400)
   // “Зураг” хэсэгт тайзан дээр зураг, Artist, Party-ийн аль нь гарахыг сонгоно
   await admin('PATCH', '/admin/screen', { mode: 'images', backdrop: 'artist' })
-  assert.deepEqual(await screen(), { mode: 'images', questionId: id, backdrop: 'artist', quizStep: 0, imageId: null })
+  assert.deepEqual(await screen(), { mode: 'images', questionId: id, backdrop: 'artist', ...quiz, imageId: null })
   assert.equal((await admin('PATCH', '/admin/screen', { backdrop: 'disco' })).status, 400)
   await admin('PATCH', '/admin/screen', { backdrop: 'slides' })
-  // Game 1: Quiz-ийн танилцуулга, үе бүрийн дүрмийг дарааллаар нь гаргана
+  // Game 1: асуулт бүр цаг нь зогссон, хариулт нь нуугдсан эхэлнэ
   await admin('PATCH', '/admin/screen', { mode: 'game1', quizStep: 2 })
   assert.equal((await screen()).quizStep, 2)
+  const quizState = async () => {
+    const { quizStep, quizRevealed, quizPlaying, quizRun } = await screen()
+    return [quizStep, quizRevealed, quizPlaying, quizRun]
+  }
+  await admin('PATCH', '/admin/screen', { quizPlaying: true })
+  await admin('PATCH', '/admin/screen', { quizRevealed: true })
+  assert.deepEqual(await quizState(), [2, true, true, 0])
+  await admin('PATCH', '/admin/screen', { quizPlaying: false })
+  await admin('PATCH', '/admin/screen', { quizRestart: true })
+  assert.deepEqual(await quizState(), [2, true, true, 1])
+  await admin('PATCH', '/admin/screen', { quizStep: 25 })
+  assert.deepEqual(await quizState(), [25, false, false, 1])
+  // Өөр хэсэгт шилжихэд цаг зогсоно, асуулт хэвээр үлдэнэ
+  await admin('PATCH', '/admin/screen', { quizPlaying: true })
+  await admin('PATCH', '/admin/screen', { mode: 'images' })
+  assert.deepEqual(await quizState(), [25, false, false, 1])
   assert.equal((await admin('PATCH', '/admin/screen', { quizStep: -1 })).status, 400)
   assert.equal((await admin('PATCH', '/admin/screen', { quizStep: 1.5 })).status, 400)
   await admin('DELETE', `/admin/questions/${id}`)

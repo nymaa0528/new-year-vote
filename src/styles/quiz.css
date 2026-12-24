@@ -1,70 +1,8 @@
-/* ---------- Game 1: Quiz Night ---------- */
-/* Цаст шөнийн тайз, алтан дугаар, шилэн карт дээр дүрэм нэг нэгээрээ гарч ирнэ */
-.quiz {
-  position: fixed; inset: 0; display: grid; place-items: center; padding: 9vh 6vw 8vh; overflow: hidden;
-  background: radial-gradient(ellipse 60% 50% at 50% 40%, #1f97ff22, transparent 70%),
-    url(/garland.svg) top center / 360px auto repeat-x, url(/scene-wide.svg) bottom center / cover no-repeat, var(--night);
-  opacity: 0; visibility: hidden; transition: opacity .9s, visibility .9s;
-}
+/* ---------- Game 1: Movie Trivia Night ---------- */
+/* Тоглоомын загвар public/game1/index.html дотор. Энд зөвхөн тайзан дээр байрлуулна. */
+.quiz { position: fixed; inset: 0; background: linear-gradient(#0d1b3a, #16315a 55%, #2a5379); opacity: 0; visibility: hidden; transition: opacity .9s, visibility .9s; }
 [data-mode=game1] .quiz { opacity: 1; visibility: visible; }
+.quiz iframe { width: 100%; height: 100%; border: 0; opacity: 0; transition: opacity .5s; }
+.quiz iframe[data-ready] { opacity: 1; }
 :root:fullscreen [data-mode=game1] { cursor: none; }
-
-.quiz h1, .quiz h2, .quiz-number, .quiz-rounds b, .quiz-rules b { font-family: var(--font-display); }
-.quiz-eyebrow { color: var(--gold-bright); font-size: clamp(1rem, 1.8vw, 2.4rem); font-weight: 700; letter-spacing: .3em; text-transform: uppercase; }
-.quiz-text { max-width: 60vw; color: var(--night-text-soft); font-size: clamp(1.1rem, 2vw, 2.6rem); line-height: 1.35; }
-
-/* Танилцуулга: гарчиг, гурван үеийн карт */
-.quiz-intro { display: grid; justify-items: center; gap: 3vh; text-align: center; }
-.quiz-intro > * { animation: quiz-rise .8s cubic-bezier(.2, 1, .3, 1) both; }
-.quiz-intro h1 {
-  font-size: clamp(3rem, 10vw, 13rem); font-weight: 800; line-height: 1; color: transparent;
-  background: linear-gradient(100deg, #fff 20%, var(--gold-bright) 50%, #fff 80%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text;
-  filter: drop-shadow(0 1vh 4vh #0a1d35); animation: quiz-pop 1.1s .1s cubic-bezier(.2, 1.3, .4, 1) both, quiz-shine 4s 1.4s ease-in-out infinite;
-}
-.quiz-intro .quiz-text { animation-delay: .35s; }
-.quiz-rounds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2vw; width: min(80vw, 150vh); margin-top: 3vh; }
-.quiz-rounds li {
-  display: grid; justify-items: center; gap: 1.2vh; padding: 3.4vh 1.6vw; border: 1px solid var(--night-border); border-radius: 2vh;
-  background: var(--night-surface); backdrop-filter: blur(6px); animation: quiz-rise .8s calc(.6s + var(--i) * .15s) cubic-bezier(.2, 1, .3, 1) both;
-}
-.quiz-rounds b { display: grid; place-items: center; width: 7vh; aspect-ratio: 1; border-radius: 50%; background: var(--gold); color: var(--ink); font-size: 3.6vh; font-weight: 800; }
-.quiz-rounds h2 { font-size: clamp(1.2rem, 2.3vw, 3rem); font-weight: 750; }
-.quiz-rounds p { color: var(--night-text-faint); font-size: clamp(.95rem, 1.5vw, 2rem); font-weight: 600; }
-
-/* Үе бүрийн дүрэм: зүүн талд нэр, баруун талд алхмууд */
-.quiz-round { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: center; gap: 5vw; width: min(90vw, 170vh); }
-.quiz-round header { display: grid; justify-items: start; gap: 2.2vh; }
-.quiz-round header > * { animation: quiz-rise .8s cubic-bezier(.2, 1, .3, 1) both; }
-.quiz-number {
-  display: grid; place-items: center; width: 18vh; aspect-ratio: 1; border-radius: 50%; border: 1vh solid var(--gold-rim);
-  background: radial-gradient(circle at 34% 28%, #f2596c, #b01630 70%); font-size: 11vh; font-weight: 800; line-height: 1;
-  box-shadow: 0 0 6vh #f7b73355; animation: quiz-pop 1s cubic-bezier(.2, 1.4, .4, 1) both !important;
-}
-.quiz-round h1 { font-size: clamp(2.4rem, 6vw, 8rem); font-weight: 800; line-height: 1.05; animation-delay: .15s !important; }
-.quiz-lead { color: var(--gold-bright); font-size: clamp(1.4rem, 3vw, 4rem); font-weight: 700; animation-delay: .3s !important; }
-.quiz-chips { display: flex; flex-wrap: wrap; gap: 1vw; animation-delay: .45s !important; }
-.quiz-chips span { padding: 1vh 1.6vw; border: 1px solid var(--night-border); border-radius: 999px; background: var(--night-surface); font-size: clamp(1rem, 1.6vw, 2.2rem); font-weight: 650; }
-.quiz-chips .gold { border-color: var(--gold); background: var(--gold); color: var(--ink); }
-.quiz-rules { display: grid; gap: 2.4vh; }
-.quiz-rules li {
-  display: flex; align-items: center; gap: 1.6vw; padding: 2.8vh 2vw; border: 1px solid var(--night-border); border-radius: 2vh;
-  background: var(--night-surface); backdrop-filter: blur(6px); font-size: clamp(1.1rem, 2.1vw, 2.9rem); font-weight: 600; line-height: 1.3;
-  animation: quiz-slide .8s calc(.6s + var(--i) * .25s) cubic-bezier(.2, 1, .3, 1) both;
-}
-.quiz-rules b { flex: none; display: grid; place-items: center; width: 6.4vh; aspect-ratio: 1; border-radius: 50%; background: var(--gold); color: var(--ink); font-size: 3.2vh; font-weight: 800; }
-
-/* Хаана явж байгаа: доод талын цэгүүд */
-.quiz-progress { position: absolute; bottom: 4vh; left: 50%; display: flex; gap: 1.2vh; translate: -50% 0; }
-.quiz-progress li { width: 1.4vh; height: 1.4vh; border-radius: 999px; background: #ffffff55; transition: width .5s, background .5s; }
-.quiz-progress .on { width: 5vh; background: var(--gold-bright); }
-
-@keyframes quiz-rise { from { opacity: 0; transform: translateY(5vh); } }
-@keyframes quiz-slide { from { opacity: 0; transform: translateX(8vw); } }
-@keyframes quiz-pop { from { opacity: 0; transform: scale(.4); } }
-@keyframes quiz-shine { 50% { background-position: 100% 0; } }
-@media (prefers-reduced-motion: reduce) { .quiz, .quiz * { transition: none; animation: none !important; } }
-@media (max-aspect-ratio: 1/1) {
-  .quiz-round { grid-template-columns: minmax(0, 1fr); gap: 4vh; }
-  .quiz-rounds { grid-template-columns: minmax(0, 1fr); }
-  .quiz-text { max-width: 86vw; }
-}
+@media (prefers-reduced-motion: reduce) { .quiz, .quiz iframe { transition: none; } }

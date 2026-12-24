@@ -126,6 +126,10 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port, httpsPor
         questionId: selected('screen_question'),
         backdrop: BACKDROPS.includes(setting('screen_backdrop')) ? setting('screen_backdrop') : 'slides',
         quizStep: Number(setting('quiz_step', '0')),
+        quizRevealed: setting('quiz_revealed') === '1',
+        quizPlaying: setting('quiz_playing') === '1',
+        // Асуултыг эхнээс нь эхлүүлэх бүрд нэмэгдэнэ
+        quizRun: Number(setting('quiz_run', '0')),
         // Тайзан дээр тогтоосон зураг, null бол ээлжлэн солигдоно
         imageId: images.find((i) => i.id === Number(setting('screen_image', '0')))?.id ?? null,
       },
@@ -156,11 +160,11 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port, httpsPor
   })
 
   router.patch('/screen', async (req, res) => {
-    const { mode, questionId, started, revealed, playing, backdrop, quizStep, agentStep, scoreStep, imageId } = req.body ?? {}
+    const { mode, questionId, started, revealed, playing, backdrop, quizStep, quizRevealed, quizPlaying, quizRestart, agentStep, scoreStep, imageId } = req.body ?? {}
     if (mode !== undefined && !SCREEN_MODES.includes(mode)) throw new HttpError(400, 'Дэлгэцийн горим буруу байна.')
     if (backdrop !== undefined && !BACKDROPS.includes(backdrop)) throw new HttpError(400, 'Дэлгэцийн төрөл буруу байна.')
     // Quiz-ийн хуудасны тоо тайзны кодонд байдаг тул энд зөвхөн хязгаарыг шалгана
-    if (quizStep !== undefined && !(Number.isInteger(quizStep) && quizStep >= 0 && quizStep < 20)) throw new HttpError(400, 'Quiz-ийн алхам буруу байна.')
+    if (quizStep !== undefined && !(Number.isInteger(quizStep) && quizStep >= 0 && quizStep < 100)) throw new HttpError(400, 'Quiz-ийн алхам буруу байна.')
 
     await db.transaction(async (tx) => {
       const [settingRows, questions] = await tx.read(['SELECT * FROM settings'], ['SELECT id FROM questions ORDER BY id'])
@@ -208,8 +212,11 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port, httpsPor
         changes.push(['screen_image', String(Number(imageId))])
       }
       if (backdrop !== undefined) changes.push(['screen_backdrop', backdrop])
-      if (quizStep !== undefined) changes.push(['quiz_step', String(quizStep)])
-      if (before !== after) changes.push(['dub_playing', ''], ['dub_view', 'menu'])
+      if (quizStep !== undefined) changes.push(['quiz_step', String(quizStep)], ['quiz_revealed', ''], ['quiz_playing', ''])
+      if (quizRevealed !== undefined) changes.push(['quiz_revealed', quizRevealed ? '1' : ''])
+      if (quizPlaying !== undefined) changes.push(['quiz_playing', quizPlaying ? '1' : ''])
+      if (quizRestart) changes.push(['quiz_playing', '1'], ['quiz_run', String(Number(setting('quiz_run', '0')) + 1)])
+      if (before !== after) changes.push(['quiz_playing', ''], ['dub_playing', ''], ['dub_view', 'menu'])
       changes.push(['screen_mode', after])
       await tx.writeAll(...changes.map(([key, value]) => [SAVE_SETTING, key, value]))
     })

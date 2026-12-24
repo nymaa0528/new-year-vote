@@ -1,8 +1,8 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { QUIZ_ROUNDS, QUIZ_STEPS } from '../../lib/quiz'
 import { rankTeams, teamName } from '../../lib/scores'
 import type { AdminState, ScreenMode, StageImage } from '../../lib/types'
 import { BACKDROPS } from '../screen/Backdrop'
-import { QUIZ_STEPS } from '../screen/QuizNight'
 import { TITLE_SCREENS } from '../screen/TitleScreen'
 import { ConfirmButton, StageButton, TextButton, useAdmin } from './actions'
 
@@ -100,21 +100,46 @@ function ImagePicks({ title, note, images, isAgents }: { title: string; note: st
   )
 }
 
-/** Game 1: Quiz-ийн танилцуулга, үе бүрийн дүрмийг дарааллаар нь тайзан дээр гаргана */
+/** Game 1: асуултын цаг, хариултыг тайзан дээр удирдана */
 function QuizControl() {
   const { state: { screen }, act } = useAdmin()
+  const { quizRevealed, quizPlaying } = screen
   const step = Math.min(screen.quizStep, QUIZ_STEPS.length - 1)
-  const show = (quizStep: number) => act('PATCH', '/admin/screen', { quizStep })
+  const { label, round, item } = QUIZ_STEPS[step]
+  const patch = (body: object) => act('PATCH', '/admin/screen', body)
+  const show = (quizStep: number) => patch({ quizStep })
   return (
     <>
-      <ModeNote>Тайзан дээр: {QUIZ_STEPS[step]}</ModeNote>
-      <div className="modes quiz-steps">
-        {QUIZ_STEPS.map((label, i) => (
-          <button key={label} type="button" aria-pressed={i === step} onClick={() => show(i)}>{label}</button>
-        ))}
+      <ModeNote>
+        {!item ? `Дэлгэц дээр “${label}” гарсан.`
+          : quizRevealed ? 'Хариулт дэлгэц дээр гарсан.'
+          : item.f ? `Дуу дуусмагц ${round!.time} секунд автоматаар эхэлнэ.`
+          : quizPlaying ? 'Цаг явж байна.' : `Багууд ${round!.time} секундэд хариулна.`}
+      </ModeNote>
+      <div className="current">
+        <p className="muted">{label}</p>
+        <h2>{item ? item.q ?? 'Энэ аль кино вэ?' : round?.desc ?? 'Movie Trivia Night'}</h2>
+        {item && (
+          <>
+            <p>Хариулт: <b>{item.a}</b></p>
+            <StageButton className="primary" onClick={() => patch({ quizPlaying: !quizPlaying })}>
+              {quizPlaying ? 'Түр зогсоох' : item.f ? 'Дууг тоглуулах' : 'Цагийг эхлүүлэх'}
+            </StageButton>
+            <StageButton className="step" onClick={() => patch({ quizRestart: true })}>Эхнээс нь эхлүүлэх</StageButton>
+            <StageButton className="step" onClick={() => patch({ quizRevealed: !quizRevealed })}>{quizRevealed ? 'Хариултыг нуух' : 'Хариултыг харуулах'}</StageButton>
+          </>
+        )}
+        {!item && step < QUIZ_STEPS.length - 1 && <StageButton className="primary" onClick={() => show(step + 1)}>Эхлэх</StageButton>}
+        <Steps previous={step > 0 ? { id: step - 1 } : undefined} next={step < QUIZ_STEPS.length - 1 ? { id: step + 1 } : undefined}
+          labels={['Өмнөх', 'Дараах']} onMove={show} />
       </div>
-      <Steps previous={step > 0 ? { id: step - 1 } : undefined} next={step < QUIZ_STEPS.length - 1 ? { id: step + 1 } : undefined}
-        labels={['Өмнөх', 'Дараах']} onMove={show} />
+      <div className="modes quiz-steps">
+        <button type="button" aria-pressed={step === 0} onClick={() => show(0)}>Нүүр</button>
+        {QUIZ_ROUNDS.map((r, i) => (
+          <button key={r.id} type="button" aria-pressed={r === round} onClick={() => show(QUIZ_STEPS.findIndex((s) => s.round === r))}>{i + 1}. {r.name}</button>
+        ))}
+        <button type="button" aria-pressed={step === QUIZ_STEPS.length - 1} onClick={() => show(QUIZ_STEPS.length - 1)}>Төгсгөл</button>
+      </div>
     </>
   )
 }
@@ -391,9 +416,9 @@ function SoundControl() {
   )
 }
 
-/** Дуу хэрэгтэй үед (эцсийн дүн, азтан, эх дуутай бичлэг, нууц агентын ая) дуу гарахгүй бол дээд талд тод анхааруулна */
+/** Дуу хэрэгтэй үед (Game 1, эцсийн дүн, азтан, эх дуутай бичлэг, нууц агентын ая) дуу гарахгүй бол дээд талд тод анхааруулна */
 function StageAlert({ state: { screen, dub, sound, agentMusic } }: { state: AdminState }) {
-  const isAudible = ['final', 'draw', 'scores'].includes(screen.mode) || (screen.mode === 'dub' && !dub.muted) || (screen.mode === 'hero' && agentMusic)
+  const isAudible = ['game1', 'final', 'draw', 'scores'].includes(screen.mode) || (screen.mode === 'dub' && !dub.muted) || (screen.mode === 'hero' && agentMusic)
   if (!isAudible || !sound.volume || sound.stage === 'ready') return null
   return (
     <p className="alert" role="alert">
