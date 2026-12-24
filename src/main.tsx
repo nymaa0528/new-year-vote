@@ -18,6 +18,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { VotePage } from './pages/VotePage'
 
 const LotteryPage = lazy(() => import('./pages/LotteryPage'))
+const AgentPhotosPage = lazy(() => import('./pages/AgentPhotosPage'))
 const LotteryScreenPage = lazy(() => import('./pages/LotteryScreenPage'))
 const ScreenPage = lazy(() => import('./pages/screen/ScreenPage'))
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'))
@@ -29,6 +30,7 @@ createRoot(document.getElementById('root')!).render(
         <Routes>
           <Route path="/" element={<VotePage />} />
           <Route path="/lottery" element={<LotteryPage />} />
+          <Route path="/photos" element={<AgentPhotosPage />} />
           <Route path="/lottery-screen" element={<LotteryScreenPage />} />
           <Route path="/screen" element={<ScreenPage />} />
           <Route path="/admin" element={<AdminPage />} />

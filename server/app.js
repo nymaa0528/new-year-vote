@@ -44,7 +44,7 @@ export async function createApp({ videosDir, rosterPath, adminPassword, publicUr
 
   app.use('/images', requireAdmin, storage.serve)
   app.use('/api', express.json({ limit: '20kb' }))
-  app.use('/api', guestRoutes(db))
+  app.use('/api', guestRoutes(db, storage))
   app.post('/api/admin/login', (req, res) => {
     if (!timingSafeEqual(sha(req.body?.password), sha(password))) throw new HttpError(401, 'Нууц үг буруу байна.')
     setCookie(req, res, 'admin', adminToken)

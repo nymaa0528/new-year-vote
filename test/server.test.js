@@ -841,3 +841,34 @@ test('сонгосон зургийг тайзан дээр тогтооно, у
   assert.equal(await pinned(), null)
   await admin('DELETE', `/admin/images/${second}`)
 })
+
+test('нууц агентын зураг ээлжлэн гарахгүй, зөвхөн сонгоход гарна', async () => {
+  const admin = await adminDevice()
+  const state = async () => (await admin('GET', '/admin/state')).body
+  await admin('PUT', '/admin/lottery', { tables: 2, agentText: 'Нууц', greeting: 'Мэнд', members: [{ name: 'Агент Х', table: 1 }, { name: 'Зочин У', table: 2 }] })
+  const [agent, guest] = (await state()).lottery.members
+  await admin('PUT', '/admin/agents', { agents: [{ id: agent.id, image: null }] })
+  const [agentPhone, guestPhone] = [device(), device()]
+  await agentPhone('POST', '/lottery', { memberId: agent.id })
+  await guestPhone('POST', '/lottery', { memberId: guest.id })
+
+  for (const phone of [guestPhone, device()]) {
+    assert.equal((await phone('GET', '/agent/photos')).status, 403)
+    assert.equal((await phone('POST', '/agent/photos', png)).status, 403)
+  }
+  assert.equal((await agentPhone('POST', '/agent/photos', Buffer.from('<svg/>'))).status, 400)
+  assert.equal((await agentPhone('POST', '/agent/photos', png)).status, 201)
+  assert.equal((await agentPhone('GET', '/agent/photos')).body.count, 1)
+
+  const [photo] = (await state()).images
+  assert.deepEqual([photo.inSlides, photo.isFromAgent, photo.agent], [false, true, 'Агент Х'])
+  await admin('PATCH', '/admin/screen', { mode: 'images' })
+  await admin('PATCH', '/admin/screen', { imageId: photo.id })
+  assert.equal((await state()).screen.imageId, photo.id)
+  assert.equal((await agentPhone('PATCH', `/admin/images/${photo.id}`, { inSlides: true })).status, 401)
+  await admin('PATCH', `/admin/images/${photo.id}`, { inSlides: true })
+  assert.equal((await state()).images[0].inSlides, true)
+  assert.equal((await admin('PATCH', '/admin/images/99999', { inSlides: true })).status, 404)
+  await admin('DELETE', `/admin/images/${photo.id}`)
+  await admin('PUT', '/admin/agents', { agents: [] })
+})

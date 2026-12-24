@@ -48,6 +48,7 @@ export type Dub = {
   run: number
 }
 
+export type StageImage = { id: number; url: string; inSlides: boolean; isFromAgent: boolean; agent: string | null }
 export type Backdrop = 'slides' | 'artist' | 'party'
 export type ScreenMode = 'images' | 'game1' | 'vote' | 'dub' | 'game3' | 'final' | 'hero' | 'draw' | 'scores'
 
@@ -58,7 +59,7 @@ export type AdminState = {
   lottery: { url: string; qr: string; tables: number; agentText: string; greeting: string; members: Member[] }
   questions: Question[]
   voters: { id: number; name: string; answered: number }[]
-  images: { id: number; url: string }[]
+  images: StageImage[]
   screen: { mode: ScreenMode; questionId: number | null; backdrop: Backdrop; quizStep: number; imageId: number | null }
   draw: Draw
   agents: { list: Agent[]; step: number; lastStep: number }

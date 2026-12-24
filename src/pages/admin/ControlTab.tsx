@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { rankTeams, teamName } from '../../lib/scores'
-import type { AdminState, ScreenMode } from '../../lib/types'
+import type { AdminState, ScreenMode, StageImage } from '../../lib/types'
 import { BACKDROPS } from '../screen/Backdrop'
 import { QUIZ_STEPS } from '../screen/QuizNight'
 import { TITLE_SCREENS } from '../screen/TitleScreen'
@@ -46,9 +46,11 @@ export function ControlTab() {
 /** Зураг: зөвхөн тайзны дэлгэцэн дээр юу гарахыг сонгоно */
 function ImagesControl() {
   const { state: { screen, images }, act } = useAdmin()
+  const slideCount = images.filter((i) => i.inSlides).length
+  const pinned = images.find((i) => i.id === screen.imageId)
   const notes = {
     slides: screen.imageId ? 'Сонгосон зураг дэлгэц дээр тогтсон.'
-      : images.length ? `Дэлгэц дээр ${images.length} зураг ээлжлэн гарч байна. Аль нэгийг нь үзүүлэх бол доороос дарна уу.` : 'Зураг оруулаагүй тул шинэ жилийн мэндчилгээ гарч байна.',
+      : slideCount ? `Дэлгэц дээр ${slideCount} зураг ээлжлэн гарч байна. Аль нэгийг нь үзүүлэх бол доороос дарна уу.` : 'Ээлжлэн гарах зураг алга тул шинэ жилийн мэндчилгээ гарч байна.',
     artist: 'Artist дуулах үеийн тайзны гэрлийн бичлэг гарч байна.',
     party: 'Party-ийн тайзны гэрлийн бичлэг гарч байна.',
   }
@@ -63,17 +65,35 @@ function ImagesControl() {
       {screen.backdrop === 'slides' && images.length > 0 && (
         <>
           {screen.imageId && <StageButton className="step" onClick={() => act('PATCH', '/admin/screen', { imageId: null })}>Бүгдийг ээлжлэн гаргах</StageButton>}
-          <div className="image-picks">
-            {images.map(({ id, url }, i) => (
-              <button key={id} type="button" aria-pressed={id === screen.imageId} aria-label={`${i + 1}-р зургийг үзүүлэх`}
-                onClick={() => act('PATCH', '/admin/screen', { imageId: id === screen.imageId ? null : id })}>
-                <img src={url} alt="" loading="lazy" />
-              </button>
-            ))}
-          </div>
+          {pinned?.isFromAgent && (
+            <StageButton className="step" onClick={() => act('PATCH', `/admin/images/${pinned.id}`, { inSlides: !pinned.inSlides })}>
+              {pinned.inSlides ? 'Энэ зургийг ээлжлэн гарахаас хасах' : 'Энэ зургийг ээлжлэн гарах зурагт нэмэх'}
+            </StageButton>
+          )}
+          <ImagePicks title="Ээлжлэн гарах зураг" images={images.filter((i) => i.inSlides)} />
+          <ImagePicks title="Нууц агентын зураг" images={images.filter((i) => !i.inSlides).reverse()} />
         </>
       )}
     </>
+  )
+}
+
+function ImagePicks({ title, images }: { title: string; images: StageImage[] }) {
+  const { state: { screen }, act } = useAdmin()
+  if (!images.length) return null
+  return (
+    <section className="image-group">
+      <h3>{title}: {images.length}</h3>
+      <div className="image-picks">
+        {images.map(({ id, url, agent }, i) => (
+          <button key={id} type="button" aria-pressed={id === screen.imageId} aria-label={`${title}, ${i + 1}-р зургийг үзүүлэх`}
+            onClick={() => act('PATCH', '/admin/screen', { imageId: id === screen.imageId ? null : id })}>
+            <img src={url} alt="" loading="lazy" />
+            {agent && <span>{agent}</span>}
+          </button>
+        ))}
+      </div>
+    </section>
   )
 }
 

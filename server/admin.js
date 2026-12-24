@@ -89,7 +89,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
     const lotteryUrl = `${url.replace(/\/+$/, '')}/lottery`
     const [settingRows, images, videos, draws, members, voters, agents, ...resultRows] = await db.read(
       ['SELECT * FROM settings'],
-      ['SELECT id, file FROM images ORDER BY id'],
+      ['SELECT i.id, i.file, i.in_slides, i.member_id, m.name FROM images i LEFT JOIN members m ON m.id = i.member_id ORDER BY i.id'],
       ['SELECT id, name, file FROM videos ORDER BY id'],
       ['SELECT * FROM draws ORDER BY id'],
       [`SELECT m.id, m.name, m.table_no AS assignedTable, m.team, t.number, t.table_no AS "table", a.member_id IS NOT NULL AS isAgent
@@ -117,7 +117,9 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
       },
       questions,
       voters,
-      images: images.map((i) => ({ id: i.id, url: `/images/${i.file}` })),
+      images: images.map((i) => ({
+        id: i.id, url: `/images/${i.file}`, inSlides: Boolean(i.in_slides), isFromAgent: i.member_id !== null, agent: i.name,
+      })),
       screen: {
         mode: screenMode(setting),
         questionId: selected('screen_question'),

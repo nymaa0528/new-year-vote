@@ -18,6 +18,12 @@ export function mediaRoutes(db, storage) {
     res.status(201).json({ id })
   })
 
+  router.patch('/images/:id', async (req, res) => {
+    const { changes } = await db.run('UPDATE images SET in_slides = ? WHERE id = ?', req.body?.inSlides ? 1 : 0, Number(req.params.id) || 0)
+    if (!changes) throw new HttpError(404, 'Зураг олдсонгүй.')
+    res.json({ ok: true })
+  })
+
   router.delete('/images/:id', async (req, res) => {
     const image = await db.get('SELECT * FROM images WHERE id = ?', Number(req.params.id) || 0)
     if (!image) throw new HttpError(404, 'Зураг олдсонгүй.')

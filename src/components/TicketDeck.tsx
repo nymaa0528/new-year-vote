@@ -1,4 +1,5 @@
 import { type PointerEvent, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { haptic } from '../lib/haptics'
 import type { Ticket } from '../lib/types'
 
@@ -87,6 +88,7 @@ export function TicketDeck({ ticket, isNew }: { ticket: Ticket; isNew: boolean }
         </svg>
         {isFront ? 'Картаа эргүүлэх' : 'Дугаараа харах'}
       </button>
+      {ticket.isAgent && !isFront && <Link className="agent-photos" to="/photos">Зураг илгээх</Link>}
     </>
   )
 }

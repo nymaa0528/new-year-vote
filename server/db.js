@@ -31,7 +31,13 @@ const SCHEMA = [
     text TEXT,
     PRIMARY KEY (voter_id, question_id)
   )`,
-  'CREATE TABLE IF NOT EXISTS images (id INTEGER PRIMARY KEY AUTOINCREMENT, file TEXT NOT NULL)',
+  // member_id: зураг илгээсэн нууц агент. in_slides = 0 бол ээлжлэн гарахгүй, зөвхөн сонгоход гарна.
+  `CREATE TABLE IF NOT EXISTS images (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    file TEXT NOT NULL,
+    member_id INTEGER,
+    in_slides INTEGER NOT NULL DEFAULT 1
+  )`,
   'CREATE TABLE IF NOT EXISTS videos (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, file TEXT NOT NULL)',
   // table_no: хуваарилсан ширээ, хоосон бол хүн өөрөө сонгоно. team: өөрийн багийн хүнд санал өгөхгүй.
   `CREATE TABLE IF NOT EXISTS members (
@@ -74,6 +80,8 @@ const ADDED_COLUMNS = [
   ['members', 'table_no', 'INTEGER'],
   ['members', 'team', 'TEXT'],
   ['voters', 'member_id', 'INTEGER'],
+  ['images', 'member_id', 'INTEGER'],
+  ['images', 'in_slides', 'INTEGER NOT NULL DEFAULT 1'],
 ]
 
 const BUSY_RETRIES = 6

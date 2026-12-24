@@ -12,7 +12,9 @@ const voterByToken = (db, token) =>
   db.get('SELECT v.*, m.team FROM voters v LEFT JOIN members m ON m.id = v.member_id WHERE v.token = ?', token)
 
 /** Зочны хуудсууд: санал өгөх, сугалааны дугаар авах */
-export function guestRoutes(db) {
+const MAX_AGENT_PHOTOS = 200 // нэг агент дискийг дүүргэхээс сэргийлнэ
+
+export function guestRoutes(db, storage) {
   const router = express.Router()
   const voterOf = async (req) => {
     const token = readCookie(req, 'voter')
@@ -144,6 +146,25 @@ export function guestRoutes(db) {
       ticket = drawn.ticket
     }
     res.json({ ticket: await ticketView(db, ticket) })
+  })
+
+  // ---------- Нууц агентын зураг ----------
+  const agentOf = async (req) => {
+    const ticket = await ticketOf(db, req)
+    if (!ticket?.is_agent) throw new HttpError(403, 'Энэ хуудсыг нээх эрхгүй байна.')
+    return ticket
+  }
+  const photoCount = async (memberId) => (await db.get('SELECT COUNT(*) AS n FROM images WHERE member_id = ?', memberId)).n
+
+  router.get('/agent/photos', async (req, res) => {
+    res.json({ count: await photoCount((await agentOf(req)).member_id) })
+  })
+
+  router.post('/agent/photos', async (req, res) => {
+    const { member_id: memberId } = await agentOf(req)
+    if ((await photoCount(memberId)) >= MAX_AGENT_PHOTOS) throw new HttpError(409, `Нэг хүн ${MAX_AGENT_PHOTOS} хүртэл зураг илгээнэ.`)
+    await db.run('INSERT INTO images (file, member_id, in_slides) VALUES (?, ?, 0)', await storage.receive(req, res, 'image'), memberId)
+    res.status(201).json({ ok: true })
   })
 
   return router

@@ -26,7 +26,7 @@ export function AgentsTab() {
   return (
     <SaveForm className="panel editor" onSaved={() => setDraft(null)} onSave={() => api('PUT', '/admin/agents', { agents: rows })}>
       <h2>Нууц агентууд: {rows.length}</h2>
-      <p className="muted">Зочид сугалаагаа авахаас өмнө сонгоно уу. Агентын картын ард “НУУЦ АГЕНТ” гэж гарна. Агентын авчирсан оноог “Оноо” хэсгийн “Нууц агент” дээр оруулна, багийн нийт дээр нэмэгдэнэ.</p>
+      <p className="muted">Зочид сугалаагаа авахаас өмнө сонгоно уу. Агентын картын ард “НУУЦ АГЕНТ” гэж, доор нь “Зураг илгээх” товч гарна. Агентын авчирсан оноог “Оноо” хэсгийн “Нууц агент” дээр оруулна, багийн нийт дээр нэмэгдэнэ.</p>
       {rows.length > 0 && (
         <ul className="editor-options">
           {rows.map((row) => {

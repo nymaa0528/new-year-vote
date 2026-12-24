@@ -26,10 +26,10 @@ export function MediaTab() {
     <div className="stack">
       <section className="panel stack">
         <h2>Тайзны зураг</h2>
-        <p className="muted">“Зураг” горимд 10 секунд тутамд солигдож гарна.</p>
+        <p className="muted">“Зураг” горимд 10 секунд тутамд солигдож гарна. Нууц агентын илгээсэн зураг нэртэйгээ харагдах бөгөөд “Удирдах” хэсэгт сонгоход л гарна.</p>
         <ul className="thumbs">
           {images.map((image) => (
-            <li key={image.id}><img src={image.url} alt="" /><DeleteButton path={`/admin/images/${image.id}`} confirmText="Энэ зургийг устгах уу?" /></li>
+            <li key={image.id}><img src={image.url} alt="" />{image.agent && <span>{image.agent}</span>}<DeleteButton path={`/admin/images/${image.id}`} confirmText="Энэ зургийг устгах уу?" /></li>
           ))}
         </ul>
         <Uploader label="Зураг нэмэх" noun="зургийг" accept={IMAGE_TYPES} multiple upload={(file) => uploadMedia(uploads, 'image', '/admin/images', file)} />
