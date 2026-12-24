@@ -1,6 +1,7 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto'
 import express from 'express'
 import { adminRoutes } from './admin.js'
+import { createCameraHub } from './camera.js'
 import { loadSettings, openDatabase } from './db.js'
 import { importRoster } from './lottery.js'
 import { importVideos, mediaRoutes } from './media.js'
@@ -13,7 +14,7 @@ export async function openStores({ dbPath, dbUrl, dbToken, imagesDir, blobToken 
   return { db: await openDatabase({ dbPath, dbUrl, dbToken }), storage }
 }
 
-export async function createApp({ videosDir, rosterPath, adminPassword, publicUrl, port = 3000, ...stores }) {
+export async function createApp({ videosDir, rosterPath, adminPassword, publicUrl, port = 3000, httpsPort, ...stores }) {
   const { db, storage } = await openStores(stores)
   if (rosterPath) {
     try {
@@ -32,6 +33,7 @@ export async function createApp({ videosDir, rosterPath, adminPassword, publicUr
   const setting = await loadSettings(db)
   const password = adminPassword || setting('password')
   const adminToken = sha(setting('secret') + password).toString('hex')
+  const camera = createCameraHub(() => adminToken)
 
   const app = express()
   app.disable('x-powered-by')
@@ -50,7 +52,7 @@ export async function createApp({ videosDir, rosterPath, adminPassword, publicUr
     setCookie(req, res, 'admin', adminToken)
     res.json({ ok: true })
   })
-  app.use('/api/admin', requireAdmin, mediaRoutes(db, storage), adminRoutes(db, storage, { rosterPath, publicUrl, port }))
+  app.use('/api/admin', requireAdmin, mediaRoutes(db, storage), adminRoutes(db, storage, { rosterPath, publicUrl, port, httpsPort, camera }))
   app.use(['/api', '/images'], () => {
     throw new HttpError(404, 'Олдсонгүй.')
   })
@@ -64,5 +66,5 @@ export async function createApp({ videosDir, rosterPath, adminPassword, publicUr
   app.use('/api', handleError)
   app.use('/images', handleError)
 
-  return { app, password, close: () => db.close() }
+  return { app, password, adminToken, camera, close: () => db.close() }
 }

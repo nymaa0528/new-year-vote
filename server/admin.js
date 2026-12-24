@@ -64,7 +64,7 @@ async function qrOf(url) {
   return qrCodes.get(url)
 }
 
-export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
+export function adminRoutes(db, storage, { rosterPath, publicUrl, port, httpsPort, camera }) {
   const router = express.Router()
 
   const voteUrl = (req) => {
@@ -87,6 +87,7 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
   router.get('/state', async (req, res) => {
     const url = voteUrl(req)
     const lotteryUrl = `${url.replace(/\/+$/, '')}/lottery`
+    const cameraUrl = httpsPort ? `https://${lanAddress()}:${httpsPort}/camera` : null
     const [settingRows, images, videos, draws, members, voters, agents, ...resultRows] = await db.read(
       ['SELECT * FROM settings'],
       ['SELECT i.id, i.file, i.in_slides, i.member_id, m.name FROM images i LEFT JOIN members m ON m.id = i.member_id ORDER BY i.id'],
@@ -137,6 +138,12 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port }) {
         started: setting('final_started') === '1',
         revealed: setting('final_revealed') === '1',
         playing: setting('final_playing') === '1',
+      },
+      camera: {
+        url: cameraUrl,
+        qr: cameraUrl && (await qrOf(cameraUrl)),
+        connected: Boolean(camera?.connected()),
+        showing: Boolean(camera?.showing()),
       },
       music: music && `/images/${music}`,
       agentMusic: agentMusic && `/images/${agentMusic}`,

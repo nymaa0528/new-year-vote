@@ -102,6 +102,7 @@
 .laureates li { display: grid; justify-items: center; gap: 3vh; }
 .laureates .frame { aspect-ratio: auto; clip-path: none; padding: 3px; box-shadow: 0 0 0 1px var(--gold-hi), 0 0 14vh #ffd35c77; }
 .laureates .whole { display: block; height: min(58vh, 120vw / var(--n) / 1.4); width: auto; max-width: calc(84vw / var(--n)); object-fit: cover; object-position: 50% 25%; }
+.laureates video.whole { width: min(44vh, 84vw / var(--n)); background: #1b1408; }
 .laureates .initial { display: grid; place-content: center; width: min(44vh, 84vw / var(--n)); font-size: 30vh; }
 .laureates h2 { max-width: calc(90vw / var(--n)); font-size: clamp(1.8rem, min(5vw, 7.4vw / var(--n)), 6.5rem); letter-spacing: .1em; line-height: 1.1; }
 .award-name { font-size: clamp(1rem, 2vw, 2.6rem); letter-spacing: .18em; }

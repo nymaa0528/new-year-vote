@@ -4,6 +4,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { WebSocket } from 'ws'
 import { createApp } from '../server/app.js'
 
 const imagesDir = mkdtempSync(join(tmpdir(), 'new-year-vote-'))
@@ -881,4 +882,90 @@ test('нууц агентын зураг ээлжлэн гарахгүй, зөв
   assert.equal((await admin('PATCH', '/admin/images/99999', { inSlides: true })).status, 404)
   await admin('DELETE', `/admin/images/${photo.id}`)
   await admin('PUT', '/admin/agents', { agents: [] })
+})
+
+test('ялагчийн камерын дохио зөвхөн нэвтэрсэн утас, дэлгэц хооронд дамжина', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'new-year-vote-cam-'))
+  const dbPath = join(dir, 'vote.db')
+  const { app, camera, close } = await createApp({ adminPassword: 'nuuts-ug', imagesDir: dir, dbPath, httpsPort: 3443 })
+  const server = app.listen(0)
+  await new Promise((resolve) => server.once('listening', resolve))
+  camera.attach(server)
+  const port = server.address().port
+  const origin = `http://127.0.0.1:${port}`
+
+  const login = await fetch(`${origin}/api/admin/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ password: 'nuuts-ug' }),
+  })
+  assert.equal(login.status, 200)
+  const cookie = login.headers.getSetCookie().map((part) => part.split(';')[0]).join('; ')
+
+  const state = await fetch(`${origin}/api/admin/state`, { headers: { cookie } }).then((res) => res.json())
+  assert.equal(state.camera.connected, false)
+  assert.equal(state.camera.showing, false)
+  assert.match(state.camera.url, /^https:\/\/.+:3443\/camera$/)
+  assert.ok(state.camera.qr)
+
+  await new Promise((resolve, reject) => {
+    const guest = new WebSocket(`ws://127.0.0.1:${port}/camera-signal?role=screen`)
+    guest.on('unexpected-response', (_req, res) => {
+      assert.equal(res.statusCode, 401)
+      resolve()
+    })
+    guest.on('open', () => reject(new Error('нэвтрээгүй холболт нээгдэв')))
+    guest.on('error', () => {})
+  })
+
+  const open = (role) => new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/camera-signal?role=${role}`, { headers: { cookie } })
+    const inbox = []
+    const waiters = []
+    ws.on('message', (raw) => {
+      const message = JSON.parse(String(raw))
+      const waiter = waiters.shift()
+      if (waiter) waiter(message)
+      else inbox.push(message)
+    })
+    ws.next = () => inbox.length ? Promise.resolve(inbox.shift()) : new Promise((resolve) => waiters.push(resolve))
+    ws.on('open', () => resolve(ws))
+    ws.on('error', reject)
+  })
+
+  const screen = await open('screen')
+  assert.deepEqual(await screen.next(), { type: 'hello', id: 1, publisher: false, showing: false })
+
+  const phone = await open('camera')
+  assert.deepEqual(await phone.next(), { type: 'hello', viewers: [1] })
+  assert.deepEqual(await screen.next(), { type: 'publisher-joined' })
+  assert.deepEqual(await screen.next(), { type: 'showing', live: true })
+
+  const connected = await fetch(`${origin}/api/admin/state`, { headers: { cookie } }).then((res) => res.json())
+  assert.equal(connected.camera.connected, true)
+  assert.equal(connected.camera.showing, true)
+
+  phone.send(JSON.stringify({ type: 'showing', live: false }))
+  assert.deepEqual(await screen.next(), { type: 'showing', live: false })
+  const hidden = await fetch(`${origin}/api/admin/state`, { headers: { cookie } }).then((res) => res.json())
+  assert.equal(hidden.camera.connected, true)
+  assert.equal(hidden.camera.showing, false)
+
+  phone.send(JSON.stringify({ type: 'showing', live: true }))
+  assert.deepEqual(await screen.next(), { type: 'showing', live: true })
+
+  phone.send(JSON.stringify({ type: 'offer', to: 1, sdp: { type: 'offer', sdp: 'v=0' } }))
+  assert.deepEqual(await screen.next(), { type: 'offer', to: 1, sdp: { type: 'offer', sdp: 'v=0' } })
+  screen.send(JSON.stringify({ type: 'answer', sdp: { type: 'answer', sdp: 'v=0' } }))
+  assert.deepEqual(await phone.next(), { type: 'answer', sdp: { type: 'answer', sdp: 'v=0' }, from: 1 })
+
+  screen.send(JSON.stringify({ type: 'need-offer' }))
+  assert.deepEqual(await phone.next(), { type: 'viewer-joined', id: 1 })
+
+  phone.close()
+  assert.deepEqual(await screen.next(), { type: 'publisher-left' })
+  screen.close()
+  server.close()
+  close()
+  rmSync(dir, { recursive: true })
 })

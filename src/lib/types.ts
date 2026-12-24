@@ -66,6 +66,7 @@ export type AdminState = {
   scores: Scores
   dub: Dub
   final: { questionId: number | null; started: boolean; revealed: boolean; playing: boolean }
+  camera: { url: string | null; qr: string | null; connected: boolean; showing: boolean }
   music: string
   agentMusic: string
   sound: { volume: number; tests: number; stage: 'ready' | 'locked' | 'closed' }

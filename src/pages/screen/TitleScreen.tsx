@@ -1,8 +1,7 @@
 import type { ScreenMode } from '../../lib/types'
 
-/** Тусгай удирдлагагүй хэсгүүд: тайзан дээр зөвхөн гарчиг томоор харагдана */
 export const TITLE_SCREENS: Partial<Record<ScreenMode, string>> = {
-  game3: 'Game 3',
+  game3: 'Хэлгүй, дүлий, сохор',
 }
 
 export function TitleScreen({ mode }: { mode?: ScreenMode }) {

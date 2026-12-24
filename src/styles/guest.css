@@ -72,6 +72,10 @@
 .photo-grid button { inset: 0; background: #6d1322d9; }
 .photos-back { margin-top: auto; padding: 12px; text-align: center; }
 
+.camera-page .login { width: min(360px, 100% - 40px); margin: 18vh auto 0; display: grid; gap: 16px; padding: 24px; background: var(--snow); color: var(--ink); border-radius: var(--radius-lg); }
+.camera-page .login label { display: grid; gap: 6px; }
+.camera-preview { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: #000; border-radius: var(--radius-md); }
+
 /* Намхан дэлгэцэд асуулт, хариулт хоёул анхнаасаа харагдана */
 @media (max-height: 760px) {
   .vote main { padding-top: 54px; gap: 12px; }

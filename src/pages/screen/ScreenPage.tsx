@@ -4,6 +4,7 @@ import { FullscreenButton } from '../../components/FullscreenButton'
 import { Page } from '../../components/Page'
 import { WreathCount } from '../../components/Wreath'
 import { api, statusOf } from '../../lib/api'
+import { useWinnerCamera } from '../../lib/camera'
 import { isFullscreenKey, toggleFullscreen, useAdminState, useKeydown, useTitle } from '../../lib/hooks'
 import { getSound } from '../../lib/sound'
 import type { AdminState, StageImage } from '../../lib/types'
@@ -31,6 +32,7 @@ export default function ScreenPage() {
     () => (sound ? `/admin/state?sound=${sound.isLocked() ? 'locked' : 'ready'}` : '/admin/state'),
   )
   const slides = useSlides(state?.images, state?.screen.imageId)
+  const camera = useWinnerCamera(true)
 
   const volume = state?.sound.volume
   const tests = state?.sound.tests
@@ -110,7 +112,7 @@ export default function ScreenPage() {
         {/* Өөр хэсэгт шилжихэд бичлэг нуугдаад зогсохгүй тул бүр хасна: Game 2-ын бичлэгт сүлжээ, процессор үлдээнэ */}
         {state?.screen.mode === 'images' && <BackdropVideo backdrop={state.screen.backdrop} isPreview={isPreview} />}
       </div>
-      <AwardCeremony state={state} sound={sound} />
+      <AwardCeremony state={state} sound={sound} camera={camera} />
       <PrizeWheel draw={state?.draw} sound={sound} onAction={isPreview ? undefined : async (method, path, body) => {
         // Алдааг товчны доор харуулна, тэгсэн ч дэлгэцийг серверийн төлөвтэй тааруулна
         try {

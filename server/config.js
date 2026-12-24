@@ -4,6 +4,7 @@ const path = (name) => fileURLToPath(new URL(`../${name}`, import.meta.url))
 const { env } = process
 
 export const port = Number(env.PORT) || 3000
+export const httpsPort = Number(env.HTTPS_PORT) || port + 443
 
 /** Turso, Blob тохируулсан бол тэднийг, үгүй бол data хавтсыг ашиглана */
 export const stores = {

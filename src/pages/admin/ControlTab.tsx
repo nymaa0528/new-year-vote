@@ -152,6 +152,23 @@ function questionNote({ questions, screen, final }: AdminState, q?: AdminState['
   return { text: 'Зочид санал өгч байна.' }
 }
 
+function CameraShare({ camera }: { camera: AdminState['camera'] }) {
+  if (!camera.url || !camera.qr) return null
+  return (
+    <section className="share camera-share">
+      <img src={camera.qr} alt="Ялагчийн камерын QR код" />
+      <div>
+        <h2>Ялагчийн камер</h2>
+        <p>{camera.showing ? 'Утас холбогдсон. Ялагчийг энэ камераар харуулна.' : camera.connected ? 'Утас холбогдсон. Тайзан дээр зураг харагдаж байна.' : 'Утсаараа QR уншуулж, камерын эрх өгнө үү. Эхний удаа HTTPS анхааруулгыг зөвшөөрнө.'}</p>
+        <div className="share-links">
+          <a href={camera.url} target="_blank">{camera.url}</a>
+          <a href={camera.qr} download="camera-qr.png">QR зургийг татах</a>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function QuestionControl() {
   const { state, act } = useAdmin()
   const { questions, screen, final } = state
@@ -181,6 +198,7 @@ function QuestionControl() {
             ) : (
               <StageButton key="start" className="primary" onClick={() => act('PATCH', '/admin/screen', { started: true })}>Эхлэх</StageButton>
             )}
+            <CameraShare camera={state.camera} />
           </>
         ) : (
           <StageButton className="primary" onClick={() => act('PATCH', `/admin/questions/${q.id}`, { isOpen: !q.isOpen })}>

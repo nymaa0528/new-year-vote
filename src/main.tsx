@@ -22,6 +22,7 @@ const AgentPhotosPage = lazy(() => import('./pages/AgentPhotosPage'))
 const LotteryScreenPage = lazy(() => import('./pages/LotteryScreenPage'))
 const ScreenPage = lazy(() => import('./pages/screen/ScreenPage'))
 const AdminPage = lazy(() => import('./pages/admin/AdminPage'))
+const CameraPage = lazy(() => import('./pages/CameraPage'))
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -33,6 +34,7 @@ createRoot(document.getElementById('root')!).render(
           <Route path="/photos" element={<AgentPhotosPage />} />
           <Route path="/lottery-screen" element={<LotteryScreenPage />} />
           <Route path="/screen" element={<ScreenPage />} />
+          <Route path="/camera" element={<CameraPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

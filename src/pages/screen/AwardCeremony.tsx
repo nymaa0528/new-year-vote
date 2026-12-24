@@ -27,7 +27,7 @@ const wait = (ms: number, signal: AbortSignal) =>
     signal.addEventListener('abort', () => clearTimeout(timer))
   })
 
-export function AwardCeremony({ state, sound }: { state: AdminState | null; sound: Sound | null }) {
+export function AwardCeremony({ state, sound, camera }: { state: AdminState | null; sound: Sound | null; camera: MediaStream | null }) {
   const [phase, setPhase] = useState<Phase | null>(null)
   const question = state?.screen.mode === 'final' ? state.questions.find((q) => q.id === state.final.questionId) : undefined
   const isRevealed = Boolean(question && state?.final.revealed)
@@ -105,7 +105,7 @@ export function AwardCeremony({ state, sound }: { state: AdminState | null; soun
     <section className={className}>
       <Trophy className="trophy" />
       <Fireworks active={Boolean(question) && phase?.name === 'winner' && phase.isLive} colors={GOLD} />
-      {phase && <PhaseView key={`${phase.name}:${phase.question.id}`} phase={phase} />}
+      {phase && <PhaseView key={`${phase.name}:${phase.question.id}`} phase={phase} camera={camera} />}
     </section>
   )
 }
@@ -116,7 +116,28 @@ function Picture({ result, className }: { result: Result; className: string }) {
     : <span className={`${className} initial`}>{[...result.text][0]}</span>
 }
 
-function PhaseView({ phase }: { phase: Phase }) {
+function WinnerPortrait({ result, camera }: { result: Result; camera: MediaStream | null }) {
+  if (camera) {
+    return (
+      <video
+        key={camera.id}
+        className="whole"
+        autoPlay
+        muted
+        playsInline
+        ref={(el) => {
+          if (!el) return
+          el.srcObject = camera
+          void el.play().catch(() => {})
+        }}
+        onLoadedMetadata={(event) => void event.currentTarget.play().catch(() => {})}
+      />
+    )
+  }
+  return <Picture result={result} className="whole" />
+}
+
+function PhaseView({ phase, camera }: { phase: Phase; camera: MediaStream | null }) {
   const { question } = phase
   if (phase.name === 'title') {
     return (
@@ -152,7 +173,7 @@ function PhaseView({ phase }: { phase: Phase }) {
       <div className={phase.isLive ? 'laureate-layer wipe' : 'laureate-layer'}>
         <ul className="laureates" style={{ '--n': winners.length } as CSSProperties}>
           {winners.map((result) => (
-            <li key={result.text}><div className="frame"><Picture result={result} className="whole" /></div><h2>{result.text}</h2></li>
+            <li key={result.text}><div className="frame"><WinnerPortrait result={result} camera={camera} /></div><h2>{result.text}</h2></li>
           ))}
         </ul>
         <p className="award-name">{awardOf(question)}</p>
