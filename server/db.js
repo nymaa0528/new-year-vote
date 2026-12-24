@@ -6,7 +6,8 @@ const SCHEMA = [
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     text TEXT NOT NULL,
     is_open INTEGER NOT NULL DEFAULT 1,
-    title TEXT
+    title TEXT,
+    is_podium INTEGER NOT NULL DEFAULT 0
   )`,
   // Сонголтгүй асуулт = чөлөөт хариулттай асуулт
   `CREATE TABLE IF NOT EXISTS options (
@@ -75,6 +76,7 @@ const TABLE_COUNT = SCHEMA.length
 // Өмнөх хувилбарын өгөгдлийн санд дутуу байж болох баганууд
 const ADDED_COLUMNS = [
   ['questions', 'title', 'TEXT'],
+  ['questions', 'is_podium', 'INTEGER NOT NULL DEFAULT 0'],
   ['options', 'image', 'TEXT'],
   ['options', 'team', 'TEXT'],
   ['members', 'table_no', 'INTEGER'],

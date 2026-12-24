@@ -30,6 +30,7 @@ function QuestionCard({ question: q, number, onEdit }: { question: Question; num
         <div>
           <h2>{number}. {q.text}</h2>
           {q.title && <p className="muted">Шагнал: {q.title}</p>}
+          {q.isPodium && <p className="muted">1, 2, 3-р байр шалгаруулна</p>}
         </div>
         <p className={q.isOpen ? 'status open' : 'status'}>{q.isOpen ? 'Санал авч байна' : 'Хаалттай'}</p>
       </header>
@@ -88,6 +89,7 @@ function QuestionEditor({ question, onClose, canCancel }: { question: Question |
     try {
       await api(question ? 'PUT' : 'POST', question ? `/admin/questions/${question.id}` : '/admin/questions', {
         title: data.get('title'),
+        isPodium: data.has('isPodium'),
         text: data.get('text'),
         options: sent,
       })
@@ -106,6 +108,9 @@ function QuestionEditor({ question, onClose, canCancel }: { question: Question |
       <label>Асуулт <input name="text" maxLength={200} placeholder="Жишээ нь: Оны шилдэг эрэгтэй хэн бэ?" defaultValue={question?.text} /></label>
       <label>Шагналын нэр <input name="title" maxLength={80} placeholder="Жишээ нь: Шилдэг эрэгтэй" defaultValue={question?.title} />
         <span className="muted">Эцсийн дүнд асуултын оронд гарна.</span></label>
+      <fieldset className="types">
+        <label><input type="checkbox" name="isPodium" defaultChecked={question?.isPodium} /> 1, 2, 3-р байр шалгаруулна</label>
+      </fieldset>
       <fieldset className="types">
         <label><input type="radio" name="type" checked={!isFree} disabled={hasVotes} onChange={() => setIsFree(false)} /> Хариултаас сонгоно</label>
         <label><input type="radio" name="type" checked={isFree} disabled={hasVotes} onChange={() => setIsFree(true)} /> Зочин өөрөө бичнэ</label>

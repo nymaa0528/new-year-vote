@@ -75,7 +75,7 @@ audio { width: min(100%, 420px); }
 .editor label { display: grid; gap: 6px; }
 .editor .types { display: flex; flex-wrap: wrap; gap: 8px 24px; border: 0; margin: 0; padding: 0; }
 .editor .types label { display: flex; gap: 8px; align-items: center; }
-.editor input[type=radio] { accent-color: var(--night); width: 18px; height: 18px; }
+.editor .types input { accent-color: var(--night); width: 18px; height: 18px; }
 .editor-options { display: grid; gap: 8px; }
 .option-row { display: flex; align-items: center; gap: 10px; }
 select { padding: 12px 6px; border: 1.5px solid var(--field-border); border-radius: var(--radius-sm); background: #fff; font: inherit; }

@@ -104,6 +104,8 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port, httpsPor
     const questions = questionsWithResults(resultRows)
     // Сонгосон асуулт устсан бол эхнийхийг харуулна
     const selected = (key) => (questions.find((q) => q.id === Number(setting(key, '0'))) ?? questions[0])?.id ?? null
+    const finalId = selected('final_question')
+    const isPodium = questions.find((q) => q.id === finalId)?.isPodium
     const music = setting('music')
     const agentMusic = setting('agent_music')
     res.json({
@@ -138,9 +140,11 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port, httpsPor
       scores: scoreState(setting),
       dub: dubState(videos, setting),
       final: {
-        questionId: selected('final_question'),
+        questionId: finalId,
         started: setting('final_started') === '1',
         revealed: setting('final_revealed') === '1',
+        // Хамгийн сүүлд зарласан байр: 3 → 2 → 1
+        place: (isPodium && Number(setting('final_place'))) || null,
         playing: setting('final_playing') === '1',
       },
       camera: {
@@ -160,14 +164,14 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port, httpsPor
   })
 
   router.patch('/screen', async (req, res) => {
-    const { mode, questionId, started, revealed, playing, backdrop, quizStep, quizRevealed, quizPlaying, quizRestart, agentStep, scoreStep, imageId } = req.body ?? {}
+    const { mode, questionId, started, revealed, place, playing, backdrop, quizStep, quizRevealed, quizPlaying, quizRestart, agentStep, scoreStep, imageId } = req.body ?? {}
     if (mode !== undefined && !SCREEN_MODES.includes(mode)) throw new HttpError(400, 'Дэлгэцийн горим буруу байна.')
     if (backdrop !== undefined && !BACKDROPS.includes(backdrop)) throw new HttpError(400, 'Дэлгэцийн төрөл буруу байна.')
     // Quiz-ийн хуудасны тоо тайзны кодонд байдаг тул энд зөвхөн хязгаарыг шалгана
     if (quizStep !== undefined && !(Number.isInteger(quizStep) && quizStep >= 0 && quizStep < 100)) throw new HttpError(400, 'Quiz-ийн алхам буруу байна.')
 
     await db.transaction(async (tx) => {
-      const [settingRows, questions] = await tx.read(['SELECT * FROM settings'], ['SELECT id FROM questions ORDER BY id'])
+      const [settingRows, questions] = await tx.read(['SELECT * FROM settings'], ['SELECT id, is_podium FROM questions ORDER BY id'])
       const setting = settingsFrom(settingRows)
       const before = screenMode(setting)
       const after = mode ?? before
@@ -185,13 +189,16 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port, httpsPor
         if (!question) throw new HttpError(409, 'Эхлээд асуултаа нэмнэ үү.')
         if (before !== 'final' || questionId !== undefined) {
           // Шагнал бүр эхлээд нэрээ харуулж, аягүй, ялагчаа нууж эхэлнэ. Ялагч өөрчлөгдөхгүйн тулд саналыг нь хаана.
-          changes.push(['final_started', ''], ['final_revealed', ''], ['final_playing', ''])
+          changes.push(['final_started', ''], ['final_revealed', ''], ['final_place', ''], ['final_playing', ''])
           await tx.run('UPDATE questions SET is_open = 0 WHERE id = ?', question.id)
-        } else if (revealed) {
+        } else if (revealed || place !== undefined) {
+          const announced = revealed ? 1 : place
+          if (![1, 2, 3].includes(announced) || (announced > 1 && !question.is_podium)) throw new HttpError(400, 'Байр буруу байна.')
+          if (announced > 1 && announced >= Number(setting('final_place') || 4)) throw new HttpError(409, 'Энэ байрыг аль хэдийн зарласан байна.')
           if (!(await tx.get('SELECT 1 FROM answers WHERE question_id = ? LIMIT 1', question.id))) {
             throw new HttpError(409, 'Энэ асуултад санал ирээгүй тул ялагч алга.')
           }
-          changes.push(['final_started', '1'], ['final_revealed', '1'], ['final_playing', ''])
+          changes.push(['final_started', '1'], ['final_revealed', announced === 1 ? '1' : ''], ['final_place', String(announced)], ['final_playing', ''])
         } else if (started) changes.push(['final_started', '1'])
         else if (playing !== undefined) changes.push(['final_playing', playing ? '1' : ''])
       }
@@ -248,9 +255,9 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port, httpsPor
 
   // ---------- Асуулт ----------
   router.post('/questions', async (req, res) => {
-    const { title, text, options } = parseQuestion(req.body)
+    const { title, text, options, isPodium } = parseQuestion(req.body)
     const id = await db.transaction(async (tx) => {
-      const { id } = await tx.run('INSERT INTO questions (title, text) VALUES (?, ?)', title, text)
+      const { id } = await tx.run('INSERT INTO questions (title, text, is_podium) VALUES (?, ?, ?)', title, text, isPodium)
       await tx.writeAll(...insertOptions(id, options))
       return id
     })
@@ -258,11 +265,11 @@ export function adminRoutes(db, storage, { rosterPath, publicUrl, port, httpsPor
   })
 
   router.put('/questions/:id', async (req, res) => {
-    const { title, text, options } = parseQuestion(req.body)
+    const { title, text, options, isPodium } = parseQuestion(req.body)
     const before = await db.transaction(async (tx) => {
       const current = await findQuestion(tx, req.params.id)
       const existing = await optionsOf(tx, current.id)
-      const changes = [['UPDATE questions SET title = ?, text = ? WHERE id = ?', title, text, current.id]]
+      const changes = [['UPDATE questions SET title = ?, text = ?, is_podium = ? WHERE id = ?', title, text, isPodium, current.id]]
       // Санал хариултынхаа id-тай холбоотой тул бичгийг нь засахад алдагдахгүй. Санал авсан хариултыг л хасахгүй.
       const known = new Set(existing.map((o) => o.id))
       const kept = new Set(options.map((o) => o.id).filter((id) => known.has(id)))

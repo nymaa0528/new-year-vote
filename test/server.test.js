@@ -252,7 +252,7 @@ test('эцсийн дүнг шагнал бүрээр, ялагчийг нь н�
 
   await admin('PATCH', '/admin/screen', { mode: 'final' })
   let s = await state()
-  assert.deepEqual(s.final, { questionId: first, started: false, revealed: false, playing: false })
+  assert.deepEqual(s.final, { questionId: first, started: false, revealed: false, place: null, playing: false })
   assert.equal(s.questions[0].isOpen, false)
   const [bat, dorj] = pending[0].options.map((o) => o.id)
   assert.deepEqual(s.questions[0].results, [{ id: bat, text: 'Бат', image, team: null, votes: 1 }, { id: dorj, text: 'Дорж', image: null, team: null, votes: 0 }])
@@ -276,7 +276,7 @@ test('эцсийн дүнг шагнал бүрээр, ялагчийг нь н�
 
   await admin('PATCH', '/admin/screen', { questionId: second })
   // Дараагийн шагнал дахин нэрээсээ эхэлнэ
-  assert.deepEqual((await state()).final, { questionId: second, started: false, revealed: false, playing: false })
+  assert.deepEqual((await state()).final, { questionId: second, started: false, revealed: false, place: null, playing: false })
   assert.equal((await admin('PATCH', '/admin/screen', { revealed: true })).status, 409) // санал ирээгүй
 
   // Санал орсон ч шагналын нэр, зургийг сольж болно. Хуучин зураг нь устана.
@@ -286,6 +286,41 @@ test('эцсийн дүнг шагнал бүрээр, ялагчийг нь н�
   s = await state()
   assert.deepEqual([s.questions[0].title, s.questions[0].total], ['Оны эрэгтэй', 1])
   assert.deepEqual(readdirSync(imagesDir), [newImage])
+})
+
+test('шилдэг киноны 3, 2, 1-р байрыг нэг нэгээр зарлана', async () => {
+  const admin = await adminDevice()
+  const state = async () => (await admin('GET', '/admin/state')).body
+  const announce = async (place) => (await admin('PATCH', '/admin/screen', { place })).status
+  const body = { title: 'Шилдэг кино', text: 'Аль кино?', options: opts('А', 'Б', 'В') }
+  const { id } = (await admin('POST', '/admin/questions', { ...body, isPodium: true })).body
+  const plain = (await admin('POST', '/admin/questions', { ...body, title: 'Шилдэг дүр' })).body.id
+  const podiumOf = async (questionId) => (await state()).questions.find((q) => q.id === questionId).isPodium
+  assert.deepEqual([await podiumOf(id), await podiumOf(plain)], [true, false])
+
+  await admin('PATCH', '/admin/screen', { mode: 'final', questionId: id })
+  assert.equal(await announce(3), 409) // санал ирээгүй
+  await admin('PATCH', `/admin/questions/${id}`, { isOpen: true })
+  const guest = device()
+  const { pending } = (await guest('POST', '/join', { name: 'Кино үзэгч' })).body
+  await guest('POST', '/vote', { questionId: id, optionId: pending.find((q) => q.id === id).options[0].id })
+
+  await admin('PATCH', '/admin/screen', { started: true })
+  assert.equal(await announce(4), 400)
+  for (const [place, revealed] of [[3, false], [2, false], [1, true]]) {
+    await admin('PATCH', '/admin/screen', { playing: true })
+    assert.equal(await announce(place), 200)
+    assert.deepEqual((await state()).final, { questionId: id, started: true, revealed, place, playing: false })
+  }
+  assert.equal(await announce(2), 409) // зарласан байр руу буцахгүй
+
+  await admin('PATCH', '/admin/screen', { questionId: plain })
+  assert.equal((await state()).final.place, null)
+  assert.equal(await announce(3), 400)
+  await admin('PUT', `/admin/questions/${id}`, { ...body, isPodium: false, options: (await state()).questions.find((q) => q.id === id).results })
+  assert.equal(await podiumOf(id), false)
+  for (const questionId of [id, plain]) await admin('DELETE', `/admin/questions/${questionId}`)
+  await admin('PATCH', '/admin/screen', { mode: 'images' })
 })
 
 test('ая оруулах, солих, хасах', async () => {

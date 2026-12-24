@@ -1,10 +1,13 @@
 export type Result = { id?: number; text: string; image: string | null; team?: string | null; votes: number }
 
+export type Place = 1 | 2 | 3
+
 export type Question = {
   id: number
   title: string
   text: string
   isOpen: boolean
+  isPodium: boolean
   isFreeText: boolean
   total: number
   results: Result[]
@@ -65,7 +68,7 @@ export type AdminState = {
   agents: { list: Agent[]; step: number; lastStep: number }
   scores: Scores
   dub: Dub
-  final: { questionId: number | null; started: boolean; revealed: boolean; playing: boolean }
+  final: { questionId: number | null; started: boolean; revealed: boolean; place: Place | null; playing: boolean }
   camera: { url: string | null; qr: string | null; connected: boolean; showing: boolean }
   music: string
   agentMusic: string

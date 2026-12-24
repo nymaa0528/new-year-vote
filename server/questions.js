@@ -15,7 +15,7 @@ export function parseQuestion(body) {
   if (options.length === 1) throw new HttpError(400, 'Дор хаяж 2 хариулт бичнэ үү.')
   if (options.some((o) => o.text.length > 100)) throw new HttpError(400, 'Хариулт 100 тэмдэгтээс урт байна.')
   if (new Set(options.map((o) => keyOf(o.text))).size !== options.length) throw new HttpError(400, 'Ижил хариулт давхардсан байна.')
-  return { title, text, options }
+  return { title, text, options, isPodium: body.isPodium ? 1 : 0 }
 }
 
 export async function findQuestion(db, id) {
@@ -49,6 +49,7 @@ export function questionsWithResults([questions, options, counts, freeAnswers]) 
       title: q.title || '',
       text: q.text,
       isOpen: Boolean(q.is_open),
+      isPodium: Boolean(q.is_podium),
       isFreeText: own.length === 0,
       total: results.reduce((sum, r) => sum + r.votes, 0),
       results,

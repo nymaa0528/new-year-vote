@@ -1,7 +1,8 @@
 import { type CSSProperties, useEffect, useRef, useState } from 'react'
 import { Fireworks } from '../../components/Fireworks'
+import { placedResults } from '../../lib/podium'
 import type { Sound } from '../../lib/sound'
-import type { AdminState, Question, Result } from '../../lib/types'
+import type { AdminState, Place, Question, Result } from '../../lib/types'
 import { Trophy } from './Trophy'
 
 // Нэр дэвшигч бүр: хар дэлгэц дээр алтан нэр → налуу алтан зурвас шүүрдээд бүтэн дэлгэцээр зураг → алга ташилт.
@@ -16,11 +17,14 @@ type Phase =
   | { name: 'nominee'; question: Question; index: number; hasPhoto: boolean }
   | { name: 'board'; question: Question; isInstant: boolean; isPicked: boolean }
   | { name: 'winner'; question: Question; isLive: boolean }
+  | { name: 'podium'; question: Question; place: Place; isLive: boolean }
 
 const awardOf = (q: Question) => q.title || q.text
 /** Санал тэнцвэл бүгд ялагч */
 const isWinner = (q: Question, result: Result) => result.votes === Math.max(...q.results.map((r) => r.votes))
 const winnersOf = (q: Question) => q.results.filter((r) => isWinner(q, r))
+/** Байр эзлүүлдэг шагналыг кино хийсэн баг авна. Хариулт нь өөрөө багийн нэр бол давтахгүй. */
+const teamOf = (q: Question, { team, text }: Result) => (q.isPodium && team && team !== text ? `${team} баг` : null)
 const wait = (ms: number, signal: AbortSignal) =>
   new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, ms)
@@ -32,6 +36,7 @@ export function AwardCeremony({ state, sound, camera }: { state: AdminState | nu
   const question = state?.screen.mode === 'final' ? state.questions.find((q) => q.id === state.final.questionId) : undefined
   const isRevealed = Boolean(question && state?.final.revealed)
   const isStarted = Boolean(question && state?.final.started)
+  const place = question ? state!.final.place : null
   const isMusicOn = Boolean(question && !isRevealed && state?.final.playing)
   const music = state?.music
 
@@ -52,8 +57,8 @@ export function AwardCeremony({ state, sound, camera }: { state: AdminState | nu
     return () => sound?.stopAwardTitle()
   }, [sound, isTitleMusicOn])
 
-  // Шагналын нэр → (“Эхлэх”) нэр дэвшигчид → (“Ялагчийг гаргах”) ялагч
-  const stage = isRevealed ? 'revealed' : isStarted ? 'started' : 'title'
+  // Шагналын нэр → (“Эхлэх”) нэр дэвшигчид → (“Ялагчийг гаргах”) ялагч, эсвэл 3, 2, 1-р байр нэг нэгээр
+  const stage = place ? `place${place}` : isRevealed ? 'revealed' : isStarted ? 'started' : 'title'
   const key = question ? `${question.id}:${stage}` : ''
   const previousKey = useRef('')
   const latestQuestion = useRef(question)
@@ -64,6 +69,7 @@ export function AwardCeremony({ state, sound, camera }: { state: AdminState | nu
     const q = latestQuestion.current
     // Нэр дэвшигчид дэлгэц дээр байхад ялагч гарвал тэднээс нь тодруулна
     const isLive = Boolean(q) && previousKey.current === `${q!.id}:started` && isRevealed
+    const isPlaceLive = Boolean(q) && previousKey.current.startsWith(`${q!.id}:`)
     previousKey.current = key
     if (!q) return
     const controller = new AbortController()
@@ -88,23 +94,28 @@ export function AwardCeremony({ state, sound, camera }: { state: AdminState | nu
       }
       setPhase({ name: 'winner', question: q, isLive })
     }
-    if (isRevealed) revealWinners(q)
+    if (place) {
+      setPhase({ name: 'podium', question: q, place, isLive: isPlaceLive })
+      if (isPlaceLive && place === 1) sound?.reveal()
+      else if (isPlaceLive) sound?.applause()
+    } else if (isRevealed) revealWinners(q)
     else if (isStarted) presentNominees(q)
     else setPhase({ name: 'title', question: q })
     return () => {
       controller.abort()
       sound?.hush()
     }
-  }, [key, isRevealed, isStarted, sound])
+  }, [key, place, isRevealed, isStarted, sound])
 
   const className = ['final',
     question && phase?.name === 'nominee' && 'dark',
+    question && phase?.name === 'podium' && 'ranked',
     isRevealed && 'crowned',
     isRevealed && phase?.name === 'winner' && winnersOf(phase.question).length === 1 && 'solo'].filter(Boolean).join(' ')
   return (
     <section className={className}>
       <Trophy className="trophy" />
-      <Fireworks active={Boolean(question) && phase?.name === 'winner' && phase.isLive} colors={GOLD} />
+      <Fireworks active={Boolean(question) && phase !== null && (phase.name === 'winner' || (phase.name === 'podium' && phase.place === 1)) && phase.isLive} colors={GOLD} />
       {phase && <PhaseView key={`${phase.name}:${phase.question.id}`} phase={phase} camera={camera} />}
     </section>
   )
@@ -152,6 +163,7 @@ function PhaseView({ phase, camera }: { phase: Phase; camera: MediaStream | null
     return (
       <div key={phase.index} className="final-content namecard">
         <h2>{result.text}</h2>
+        {teamOf(question, result) && <p className="film-team">{teamOf(question, result)}</p>}
         <p>{awardOf(question)}</p>
         {phase.hasPhoto && (
           <>
@@ -166,6 +178,7 @@ function PhaseView({ phase, camera }: { phase: Phase; camera: MediaStream | null
     )
   }
   if (phase.name === 'board') return <NomineeBoard {...phase} />
+  if (phase.name === 'podium') return <Podium {...phase} />
 
   const winners = winnersOf(question)
   return (
@@ -179,6 +192,42 @@ function PhaseView({ phase, camera }: { phase: Phase; camera: MediaStream | null
         <p className="award-name">{awardOf(question)}</p>
       </div>
       {phase.isLive && <div className="wipe-band" />}
+    </div>
+  )
+}
+
+/** Зарлаагүй байрны тавцан хоосон зогсоно */
+function Podium({ question, place: announced, isLive }: Extract<Phase, { name: 'podium' }>) {
+  // Дараагийн байр гарахад тавцан дахин шүүрдэж орж ирэхгүй
+  const [opening] = useState({ isLive, place: announced })
+  const placed = placedResults(question)
+  const columns = ([2, 1, 3] as const)
+    .map((place) => ({ place, results: placed.filter((r) => r.place === place).map((r) => r.result) }))
+    .filter((column) => column.results.length)
+  return (
+    <div className="final-content podium">
+      <div className={opening.isLive ? 'podium-layer wipe' : 'podium-layer'} style={{ '--cols': columns.length } as CSSProperties}>
+        <p className="award-name">{awardOf(question)}</p>
+        <ol>
+          {columns.map(({ place, results }) => (
+            <li key={place} className={`place-${place}`} style={{ '--n': results.length } as CSSProperties}>
+              {place >= announced && (
+                <ul className={opening.isLive && place >= opening.place ? 'after-wipe' : undefined}>
+                  {results.map((result) => (
+                    <li key={result.id ?? result.text}>
+                      <div className="frame"><Picture result={result} className="whole" /></div>
+                      <h2>{result.text}</h2>
+                      {teamOf(question, result) && <p className="film-team">{teamOf(question, result)}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="plinth"><b>{place}</b>-р байр</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+      {opening.isLive && <div className="wipe-band" />}
     </div>
   )
 }

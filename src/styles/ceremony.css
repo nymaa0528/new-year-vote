@@ -31,7 +31,7 @@
 .final-content { position: absolute; inset: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; }
 
 /* Алтан бичиг */
-.namecard h2, .namecard p, .award-title h1, .award-title p, .award-mark h1, .laureates h2, .award-name, .initial {
+.namecard h2, .namecard p, .award-title h1, .award-title p, .award-mark h1, .laureates h2, .podium h2, .award-name, .initial {
   margin: 0; font-weight: 500; text-transform: uppercase; color: transparent;
   background: linear-gradient(180deg, #fbe7a6, var(--gold) 55%, #9c7420); -webkit-background-clip: text; background-clip: text;
 }
@@ -45,6 +45,7 @@
 .namecard { flex-direction: column; gap: 2.2vh; background: #000; }
 .namecard h2 { max-width: 90vw; font-size: clamp(2.2rem, 5.6vw, 7.5rem); letter-spacing: .14em; line-height: 1.1; animation: fade-in .9s both; }
 .namecard p { max-width: 90vw; font-size: clamp(1rem, 2.4vw, 3.2rem); letter-spacing: .16em; animation: fade-in .9s .35s both; }
+.namecard .film-team { font-size: clamp(1.3rem, 3.2vw, 4.2rem); color: #fff; background: none; }
 
 /* 2. Бүтэн дэлгэцийн зураг: хоосон зайг бүдгэрүүлсэн хувилбараар дүүргэнэ */
 .photo-layer { position: absolute; inset: 0; background: #000; }
@@ -108,6 +109,29 @@
 .award-name { font-size: clamp(1rem, 2vw, 2.6rem); letter-spacing: .18em; }
 .live .laureates h2 { animation: fade-in 1s .9s both; }
 .live .award-name { animation: fade-in 1s 1.3s both; }
+
+/* 5. Байрууд: 2, 1, 3 гэж зогсоно, зарласан байрны кино тавцан дээрээ гарна */
+.ranked .trophy { opacity: 0; }
+.podium-layer { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2vh; padding-top: 4vh; }
+.podium ol { display: flex; align-items: flex-end; justify-content: center; gap: 1.5vw; margin: 0; padding: 0; list-style: none; }
+.podium ol > li { --col: calc(84vw / max(var(--cols), 2)); width: var(--col); display: grid; gap: 2vh; }
+.podium ul { display: flex; align-items: flex-start; justify-content: center; gap: 1vw; margin: 0; padding: 0; list-style: none; }
+.podium ul li { --film: calc((var(--col) - (var(--n) - 1) * 1vw) / var(--n)); max-width: var(--film); display: grid; justify-items: center; gap: 1.4vh; animation: rise .9s .1s cubic-bezier(.2, 1, .3, 1) both; }
+.podium .after-wipe li { animation-delay: .9s; }
+.podium .frame { aspect-ratio: auto; clip-path: none; padding: 3px; background: linear-gradient(135deg, #fff, var(--metal) 40%, var(--metal-deep)); }
+.podium .whole { display: block; height: var(--shot); width: auto; max-width: calc(var(--film) - 6px); object-fit: cover; object-position: 50% 25%; }
+.podium .whole.initial { display: grid; place-content: center; width: min(var(--shot), var(--film) - 6px); font-size: calc(var(--shot) * .6); }
+.podium h2 { max-width: 100%; font-size: clamp(1rem, calc(2.1vw / var(--n) + .5vw), 3.4rem); letter-spacing: .05em; line-height: 1.15; overflow-wrap: break-word; }
+.podium .film-team { margin: 0; color: #fff; font-size: clamp(1rem, calc(1.6vw / var(--n) + .5vw), 2.8rem); font-weight: 600; line-height: 1.1; }
+.plinth {
+  height: var(--rise); margin: 0; padding-top: 1.5vh; border-top: 4px solid var(--metal); color: var(--metal);
+  background: linear-gradient(#2c200c, #120c05); font-size: clamp(1rem, 1.7vw, 2.4rem); line-height: 1; letter-spacing: .06em;
+}
+.plinth b { font-size: clamp(2.4rem, 9vh, 8rem); font-weight: 600; }
+.place-1 { --metal: #ffe08a; --metal-deep: #9c7420; --shot: 38vh; --rise: 24vh; }
+.place-2 { --metal: #d5dbe2; --metal-deep: #6f7780; --shot: 30vh; --rise: 18vh; }
+.place-3 { --metal: #d99a62; --metal-deep: #7a4a24; --shot: 30vh; --rise: 13vh; }
+.place-1 .frame { box-shadow: 0 0 10vh #ffd35c77; }
 
 @keyframes fade-in { from { opacity: 0; transform: translateY(1.2vh); } }
 @keyframes title-in { from { opacity: 0; transform: scale(.5); } }

@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { QUIZ_ROUNDS, QUIZ_STEPS } from '../../lib/quiz'
+import { nextPlace, placedResults } from '../../lib/podium'
 import { rankTeams, teamName } from '../../lib/scores'
 import type { AdminState, ScreenMode, StageImage } from '../../lib/types'
 import { BACKDROPS } from '../screen/Backdrop'
@@ -168,9 +169,15 @@ function questionNote({ questions, screen, final }: AdminState, q?: AdminState['
   if (!questions.length || !q) return { text: 'Асуулт алга. “Асуулт” хэсэгт нэмнэ үү.' }
   if (screen.mode === 'final') {
     if (!q.total) return { text: 'Энэ асуултад санал ирээгүй тул ялагч алга.', warning: true }
+    if (q.isPodium && final.revealed) return { text: 'Бүх байр дэлгэц дээр гарсан.' }
     if (final.revealed) return { text: 'Ялагч дэлгэц дээр гарсан.' }
+    const places = new Set(placedResults(q).map((r) => r.place)).size
+    if (q.isPodium && !final.place && places < 3) {
+      return { text: `Санал тэнцсэн эсвэл хүрэлцээгүй тул ${places === 1 ? 'зөвхөн 1-р байр' : 'зөвхөн 2, 1-р байр'} гарна.`, warning: true }
+    }
     const music = final.playing ? ', ая тоглож байна' : ''
     if (!final.started) return { text: `Шагналын нэр дэлгэц дээр гарсан${music}. “Эхлэх” дарахад нэр дэвшигчид танилцуулагдана.` }
+    if (final.place) return { text: `${final.place}-р байр дэлгэц дээр гарсан${music}.` }
     return { text: `Нэр дэвшигчдийг танилцуулж байна${music}.` }
   }
   if (!q.isOpen) return { text: 'Энэ асуулт хаалттай тул зочид санал өгч чадахгүй.', warning: true }
@@ -204,6 +211,7 @@ function QuestionControl() {
 
   const index = questions.indexOf(q)
   const prefix = isFinal ? 'Шагнал' : 'Асуулт'
+  const place = q.isPodium && isFinal ? nextPlace(q, final.place) : undefined
   const noun = isFinal ? 'шагнал' : 'асуулт'
   return (
     <>
@@ -216,14 +224,18 @@ function QuestionControl() {
             <StageButton className="step" disabled={final.revealed} onClick={() => act('PATCH', '/admin/screen', { playing: !final.playing })}>
               {final.playing ? 'Ая зогсоох' : 'Ая явуулах'}
             </StageButton>
-            {final.started ? (
+            {final.started && q.isPodium ? (
+              <ConfirmButton key={`place${place}`} className="primary" disabled={!place} onClick={() => act('PATCH', '/admin/screen', { place })}>
+                {place ? `${place}-р байрыг гаргах` : final.revealed ? 'Бүх байр гарсан' : 'Санал ирээгүй'}
+              </ConfirmButton>
+            ) : final.started ? (
               <ConfirmButton key="reveal" className="primary" disabled={final.revealed || !q.total} onClick={() => act('PATCH', '/admin/screen', { revealed: true })}>
                 {final.revealed ? 'Ялагч гарсан' : 'Ялагчийг гаргах'}
               </ConfirmButton>
             ) : (
               <StageButton key="start" className="primary" onClick={() => act('PATCH', '/admin/screen', { started: true })}>Эхлэх</StageButton>
             )}
-            <CameraShare camera={state.camera} />
+            {!q.isPodium && <CameraShare camera={state.camera} />}
           </>
         ) : (
           <StageButton className="primary" onClick={() => act('PATCH', `/admin/questions/${q.id}`, { isOpen: !q.isOpen })}>
