@@ -10,7 +10,7 @@
     },
     {
       "name": "Ч.Доржнамжил",
-      "table": null,
+      "table": 1,
       "team": null
     },
     {
@@ -95,7 +95,7 @@
     },
     {
       "name": "Э.Шүрэнчулуун",
-      "table": 5,
+      "table": null,
       "team": "ET2"
     },
     {
@@ -175,7 +175,7 @@
     },
     {
       "name": "Т.Даваадорж",
-      "table": 2,
+      "table": null,
       "team": "ET3"
     },
     {
@@ -230,7 +230,7 @@
     },
     {
       "name": "Б.Нарантунгалаг",
-      "table": 1,
+      "table": null,
       "team": "ET6"
     },
     {
