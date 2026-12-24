@@ -68,15 +68,15 @@ fieldset.picker { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0;
 @keyframes deal { from { opacity: 0; transform: scale(.4) rotate(-8deg); } }
 @media (prefers-reduced-motion: reduce) { .card, .strip { transition: none; } .deal .card { animation: none; } }
 
-/* ---------- Нэрээ баталгаажуулах ---------- */
-.confirm-person {
+/* ---------- Нэр, саналаа баталгаажуулах ---------- */
+.confirm-dialog {
   --focus: var(--night);
   width: min(360px, 100% - 40px); padding: 28px 24px 20px; border: 0; border-radius: 22px;
   background: var(--snow); color: var(--ink); text-align: center; box-shadow: 0 18px 50px #000a;
 }
-.confirm-person[open] { display: grid; justify-items: center; gap: 12px; animation: rise .25s ease-out both; }
-.confirm-person::backdrop { background: #06111fcc; }
-.confirm-person h2 { font-size: 1.9rem; }
-.confirm-person .primary { margin-top: 8px; box-shadow: none; }
-.confirm-person .plain { width: 100%; min-height: 52px; font-weight: 600; }
-@media (prefers-reduced-motion: reduce) { .confirm-person[open] { animation: none; } }
+.confirm-dialog[open] { display: grid; justify-items: center; gap: 12px; animation: rise .25s ease-out both; }
+.confirm-dialog::backdrop { background: #06111fcc; }
+.confirm-dialog h2 { max-width: 100%; font-size: 1.9rem; overflow-wrap: anywhere; }
+.confirm-dialog .primary { margin-top: 8px; box-shadow: none; }
+.confirm-dialog .plain { width: 100%; min-height: 52px; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .confirm-dialog[open] { animation: none; } }

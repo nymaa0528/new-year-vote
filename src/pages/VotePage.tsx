@@ -1,4 +1,5 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useConfirm } from '../components/ConfirmDialog'
 import { useConfirmPerson } from '../components/ConfirmPerson'
 import { GuestHome } from '../components/GuestHome'
 import { NamePicker } from '../components/NamePicker'
@@ -130,15 +131,26 @@ function JoinView({ members, ...form }: FormProps & { members: PersonChoice[] })
 }
 
 function QuestionView({ name, question, ...form }: FormProps & { name: string; question: PendingQuestion }) {
+  const { ask, dialog } = useConfirm()
   return (
     <>
       <p className="voter-name">{name}</p>
       <h1>{question.text}</h1>
-      <GuestForm {...form} button="Санал өгөх" onSubmit={(data) => api('POST', '/vote', {
-        questionId: question.id,
-        optionId: Number(data.get('option')) || undefined,
-        text: data.get('text') ?? undefined,
-      })}>
+      <GuestForm {...form} button="Санал өгөх" onSubmit={async (data) => {
+        const option = question.options.find((o) => o.id === Number(data.get('option')))
+        const text = String(data.get('text') ?? '').trim()
+        const choice = option?.text ?? text
+        if (!choice) throw new ApiError(question.options.length ? 'Хариултаа сонгоно уу.' : 'Хариултаа бичнэ үү.')
+        const isConfirmed = await ask({
+          lead: 'Таны сонголт',
+          title: choice,
+          warning: 'Өгсөн саналаа өөрчлөх боломжгүй.',
+          yes: 'Тийм, санал өгөх',
+          no: 'Үгүй, буцах',
+        })
+        return isConfirmed ? api('POST', '/vote', { questionId: question.id, optionId: option?.id, text }) : null
+      }}>
+        {dialog}
         {question.options.length ? (
           <fieldset className="choices" aria-label={question.text}>
             {question.options.map((o) => (
