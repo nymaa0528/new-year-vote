@@ -129,6 +129,10 @@ test('тайзны дэлгэцийг удирдлагаас солино', asyn
   // “Зураг” хэсэгт тайзан дээр зураг, Artist, Party-ийн аль нь гарахыг сонгоно
   await admin('PATCH', '/admin/screen', { mode: 'images', backdrop: 'artist' })
   assert.deepEqual(await screen(), { mode: 'images', questionId: id, backdrop: 'artist', ...quiz, imageId: null })
+  await admin('PATCH', '/admin/screen', { backdrop: 'nashatech' })
+  assert.equal((await screen()).backdrop, 'nashatech')
+  await admin('PATCH', '/admin/screen', { backdrop: 'ball' })
+  assert.equal((await screen()).backdrop, 'ball')
   assert.equal((await admin('PATCH', '/admin/screen', { backdrop: 'disco' })).status, 400)
   await admin('PATCH', '/admin/screen', { backdrop: 'slides' })
   // Game 1: асуулт бүр цаг нь зогссон, хариулт нь нуугдсан эхэлнэ

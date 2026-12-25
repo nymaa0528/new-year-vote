@@ -2,10 +2,12 @@ import { useState } from 'react'
 import type { Backdrop } from '../../lib/types'
 
 /** “Зураг” хэсгийн сонголтууд: зургууд автоматаар гүйх, эсвэл тайзны арын гэрлийн бичлэг */
-export const BACKDROPS: { id: Backdrop; label: string; video?: string }[] = [
+export const BACKDROPS: { id: Backdrop; label: string; video?: string; image?: string }[] = [
   { id: 'slides', label: 'Автомат зураг' },
   { id: 'artist', label: 'Artist', video: 'RXA4lvA2xlU' },
   { id: 'party', label: 'Party', video: '0cemieJHgxM' },
+  { id: 'nashatech', label: 'Nashatech', image: '/backdrops/nashatech.png' },
+  { id: 'ball', label: 'Ball', image: '/backdrops/ball.png' },
 ]
 
 /**
@@ -14,7 +16,9 @@ export const BACKDROPS: { id: Backdrop; label: string; video?: string }[] = [
  */
 export function BackdropVideo({ backdrop, isPreview }: { backdrop: Backdrop; isPreview: boolean }) {
   const [missing, setMissing] = useState<Backdrop | null>(null)
-  const video = BACKDROPS.find((b) => b.id === backdrop)?.video
+  const item = BACKDROPS.find((b) => b.id === backdrop)
+  if (item?.image) return <img className="backdrop" src={item.image} alt="" />
+  const video = item?.video
   if (!video) return null
   // Удирдлагын жижиг харагдацад бичлэг ачаалахгүй, зургийг нь харуулна
   if (isPreview) return <img className="backdrop" src={`https://i.ytimg.com/vi/${video}/hqdefault.jpg`} alt="" />

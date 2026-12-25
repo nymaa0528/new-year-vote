@@ -11,7 +11,7 @@ import { HttpError, lanAddress } from './util.js'
 
 const SCREEN_MODES = ['images', 'game1', 'vote', 'dub', 'game3', 'final', 'hero', 'draw', 'scores']
 const SPIN_MS = 13000 // тайзны хүрд эргэх хугацаа
-const BACKDROPS = ['slides', 'artist', 'party'] // “Зураг” хэсэгт тайзан дээр гарах зүйл
+const BACKDROPS = ['slides', 'artist', 'party', 'nashatech', 'ball']
 const STAGE_TIMEOUT_MS = 10_000
 const STAGE_SAVE_MS = 4000 // тайзны дэлгэц секунд тутам асуудаг тул төлөвийг нь бүр бичихгүй
 

@@ -52,7 +52,7 @@ export type Dub = {
 }
 
 export type StageImage = { id: number; url: string; inSlides: boolean; isFromAgent: boolean; agent: string | null }
-export type Backdrop = 'slides' | 'artist' | 'party'
+export type Backdrop = 'slides' | 'artist' | 'party' | 'nashatech' | 'ball'
 export type ScreenMode = 'images' | 'game1' | 'vote' | 'dub' | 'game3' | 'final' | 'hero' | 'draw' | 'scores'
 
 export type AdminState = {
